@@ -12,13 +12,13 @@ Definir os comportamentos de autenticacao, cadastro e recuperacao de senha entre
 
 ### Requirement: Autenticar usuario
 
-O frontend MUST enviar `email` e `password` ao endpoint `POST /auth/login`. Em resposta HTTP `200`, MUST extrair `authToken` do objeto JSON, mante-lo em estado privado do servidor Reflex e redirecionar para `/dashboard`. Senhas e tokens MUST NOT ficar disponiveis como variaveis publicas de estado ou ser registrados em logs.
+O frontend MUST enviar `email` e `password` ao endpoint `POST /auth/login`. Em resposta HTTP `200`, MUST extrair `authToken` do objeto JSON, mante-lo em estado privado do servidor Reflex e redirecionar para `/splash`, que encaminha para `/dashboard`. Senhas e tokens MUST NOT ficar disponiveis como variaveis publicas de estado ou ser registrados em logs.
 
 #### Scenario: Login aceito
 
 - **GIVEN** que o usuario informou e-mail e senha
 - **WHEN** o Xano responder `200` com `authToken` nao vazio
-- **THEN** o frontend armazena o token em estado privado e abre `/dashboard`
+- **THEN** o frontend armazena o token em estado privado e abre `/splash`, que encaminha para `/dashboard`
 
 #### Scenario: Login recusado ou indisponivel
 
@@ -27,13 +27,13 @@ O frontend MUST enviar `email` e `password` ao endpoint `POST /auth/login`. Em r
 
 ### Requirement: Cadastrar usuario
 
-O frontend MUST enviar `name`, `email` e `password` ao endpoint `POST /auth/signup`. Quando receber `200` ou `201` com `authToken` nao vazio, MUST manter o token privado e redirecionar para `/dashboard`.
+O frontend MUST enviar `name`, `email` e `password` ao endpoint `POST /auth/signup`. Quando receber `200` ou `201` com `authToken` nao vazio, MUST manter o token privado e redirecionar para `/splash`, que encaminha para `/dashboard`.
 
 #### Scenario: Cadastro aceito
 
 - **GIVEN** que nome, e-mail e senha foram informados
 - **WHEN** o Xano criar a conta e retornar um token valido
-- **THEN** o frontend autentica a sessao e abre `/dashboard`
+- **THEN** o frontend autentica a sessao e abre `/splash`, que encaminha para `/dashboard`
 
 #### Scenario: Cadastro recusado ou indisponivel
 
@@ -50,10 +50,10 @@ O frontend MUST enviar o e-mail como query parameter ao endpoint `GET /reset/req
 - **THEN** o frontend exibe a mesma confirmacao neutra sem indicar se o e-mail esta cadastrado
 - **AND** permanece na pagina de recuperacao ate que o usuario abra o link recebido
 
-#### Scenario: Solicitacao recusada ou indisponivel
+#### Scenario: Falha de transporte na solicitacao
 
-- **WHEN** o Xano retornar erro ou a requisicao falhar
-- **THEN** o frontend exibe uma mensagem de falha sem indicar sucesso
+- **WHEN** a requisicao falhar por erro de rede
+- **THEN** o frontend registra a falha sem dados sensiveis e exibe a mesma mensagem neutra de recuperacao
 
 ### Requirement: Evitar enumeracao de contas
 

@@ -1,119 +1,67 @@
-# Modelo de Domínio e Regras de Negócio
-**Projeto:** Sistema de Gestão de Farmácia  
+﻿# Modelo de domínio — DROGA-NONIMO
 
----
+Atualizado em 13/11/2026. Descreve o frontend atual e o schema registrado no [relatório Xano](./relatorio_xano_droga_nonimo.md); não houve nova verificação remota.
 
-## 0. Mapeamento físico no Xano
+## Entidades
 
-As entidades e campos abaixo são os nomes lógicos do domínio. No workspace Xano compartilhado, os objetos desta aplicação são isolados com o prefixo `farmacia_final_`: `funcionario` → `farmacia_final_funcionario`, `cargo` → `farmacia_final_cargo`, `cliente` → `farmacia_final_cliente`, `categorias` → `farmacia_final_categorias`, `produtos` → `farmacia_final_produtos`, `pedido` → `farmacia_final_pedido` e `item_pedido` → `farmacia_final_item_pedido`. As APIs novas usam o prefixo de rota `/farmacia-final/`. Não alterar nem migrar tabelas legadas de outras aplicações.
+O workspace registrado é `169234-0`, branch `v1`, fonte `live`. Os nomes atuais não usam o prefixo `farmacia_final_`.
 
-## 1. Dicionário de Dados (Estrutura de Entidades)
+| Entidade | Campos relevantes |
+|---|---|
+| `user` | Credenciais geridas pelo grupo Authentication; formulário envia `name`, `email`, `password` |
+| `cliente` | `id`, `nome`, `cpf`, `telefone`, `esta_registrado`, `criado_em`, `atualizado_em` |
+| `categoria` | `id`, `nome`, `descricao`, `categoria_pai_id`, `ativo`, `cor` |
+| `produto` | `id`, `nome`, `codigo_barras`, `preco`, `estoque_quantidade`, `imagem_url`, `categoria_id`, `criado_em`, `atualizado_em` |
+| `venda` | `id`, `usuario_id`, `cliente_id`, `valor_total`, `desconto_aplicado`, `forma_pagamento`, `criado_em`, `atualizado_em` |
+| `item_venda` | `id`, `venda_id`, `produto_id`, `quantidade`, `preco_unitario`, `criado_em` |
+| `event_log` | `user_id`, `action`, `metadata`, `created_at`; tabela preexistente preservada |
 
-### 1.1. Tabela: `funcionario`
-| Campo | Tipo de Dado | Restrições / Chaves | Descrição |
-| :--- | :--- | :--- | :--- |
-| `id` | Integer | PK, Auto Increment | Identificador único do funcionário |
-| `nome` | String | Not Null | Nome completo do funcionário |
-| `email` | String | Unique, Not Null | E-mail corporativo utilizado para login |
-| `senha_hash` | String | Not Null | Hash da palavra-passe de acesso |
-| `cargo` | String | Nullable | Cargo descritivo do funcionário; não concede permissões |
-| `ativo` | Boolean | Default `true` | Permite bloquear autenticação de funcionários inativos |
-| `created_at` | Timestamp | Default NOW | Data e hora de criação |
+As tabelas de domínio têm IDs inteiros gerados pelo Xano segundo o relatório. O código não implementa seleção de cargos, nem entidades locais `funcionario`, `cargo`, `pedido` ou `item_pedido`.
 
-`cargo` é opcional para manter compatibilidade com funcionários existentes; novos cadastros pela API exigem esse campo. O valor é descritivo e não determina permissões. O endpoint público de autocadastro define `ativo=true` no backend e não aceita que o visitante controle esse estado. Como não há aprovação ou verificação de e-mail neste fluxo, qualquer pessoa pode criar uma conta ativa; esta exposição é um risco operacional conhecido.
+## Relacionamentos
 
-### 1.2. Tabela: `cargo`
-| Campo | Tipo de Dado | Restrições / Chaves | Descrição |
-| :--- | :--- | :--- | :--- |
-| `id` | Integer | PK, Auto Increment | Identificador único do cargo |
-| `nome` | String | Unique, Not Null | Nome apresentado como opção de cadastro |
-| `ativo` | Boolean | Default `true` | Indica se o cargo pode ser escolhido em novos cadastros |
-| `created_at` | Timestamp | Default NOW | Data e hora de criação |
+- Categoria tem pai opcional em `categoria`.
+- Produto tem categoria opcional.
+- Venda referencia `user` e cliente opcional.
+- Item de venda referencia venda e produto.
 
-Valores iniciais: `Atendente`, `Farmacêutico`, `Gerente`, `Repositor`, `Caixa` e `Estagiário`. O nome do cargo é copiado para `funcionario.cargo`, que permanece texto para compatibilidade. Cargo é descritivo e não concede permissões.
+Referências no schema não garantem transação de checkout ou baixa de estoque.
 
-API pública associada: `GET /farmacia-final/cargos` retorna `{ "cargos": [{ "id": 1, "nome": "Atendente" }] }`, ordenados pelo nome e limitados a registros com `ativo=true`. O cadastro público deve aceitar somente um nome correspondente a um cargo ativo.
+## Regras presentes no frontend
 
-### 1.3. Tabela: `cliente`
-| Campo | Tipo de Dado | Restrições / Chaves | Descrição |
-| :--- | :--- | :--- | :--- |
-| `id` | Integer | PK, Auto Increment | Identificador único do cliente |
-| `nome` | String | Not Null | Nome do cliente |
-| `cpf` | String | Unique, Not Null | Documento de identificação (11 dígitos numéricos) |
-| `created_at` | Timestamp | Default NOW | Data de registo do cliente |
+### Produtos e categorias
 
-### 1.4. Tabela: `categorias`
-| Campo | Tipo de Dado | Restrições / Chaves | Descrição |
-| :--- | :--- | :--- | :--- |
-| `id` | Integer | PK, Auto Increment | Identificador da categoria |
-| `nome` | String | Unique, Not Null | Nome da categoria. Categorias predefinidas: *Remédios*, *Bebidas*, *Fraldas*, *Produtos de Higiene* |
-| `descricao` | String | Nullable | Descrição opcional da categoria |
-| `ativo` | Boolean | Default `true` | Indica se a categoria está disponível para uso |
+Produto exige nome e código de barras; preço e estoque devem ser não negativos. A imagem é uma URL HTTP(S) opcional com host válido. O formulário envia a categoria selecionada ou ausência de classificação. Após salvar, a aplicação recarrega o produto e confere a imagem retornada.
 
-### 1.5. Tabela: `produtos`
-| Campo | Tipo de Dado | Restrições / Chaves | Descrição |
-| :--- | :--- | :--- | :--- |
-| `id` | Integer | PK, Auto Increment | Identificador único do produto |
-| `categoria_id` | Integer | FK (`categorias.id`), Not Null | Categoria a que o produto pertence |
-| `nome` | String | Not Null | Nome comercial do produto |
-| `descricao` | String | Nullable | Descrição opcional do produto |
-| `preco` | Decimal(10,2) | Not Null, $\ge 0$ | Preço atual em Reais (R$) |
-| `estoque` | Integer | Not Null, $\ge 0$ | Quantidade física disponível |
-| `ativo` | Boolean | Opcional, Default `true` | Indica se o produto é listado para venda no PDV |
+Categoria exige nome e cor hexadecimal válida, com pai opcional e status ativo. A exclusão exige confirmação. O filtro de departamento inclui suas subcategorias.
 
-### 1.6. Tabela: `pedido`
-| Campo | Tipo de Dado | Restrições / Chaves | Descrição |
-| :--- | :--- | :--- | :--- |
-| `id` | Integer | PK, Auto Increment | Número/Código do pedido |
-| `funcionario_id`| Integer | FK (`funcionario.id`), Not Null | Funcionário que realizou a venda |
-| `cliente_id` | Integer | FK (`cliente.id`), Nullable | Cliente associado (Null se não identificado) |
-| `subtotal` | Decimal(10,2) | Not Null | Valor bruto dos produtos |
-| `desconto` | Decimal(10,2) | Default 0.00 | Valor total de desconto aplicado |
-| `total` | Decimal(10,2) | Not Null | Valor líquido final (`subtotal - desconto`) |
-| `status` | Enum | Not Null | `rascunho`, `concluido`, `cancelado` |
-| `created_at` | Timestamp | Default NOW | Data/hora exata do encerramento da venda |
+### Clientes
 
-### 1.7. Tabela: `item_pedido`
-| Campo | Tipo de Dado | Restrições / Chaves | Descrição |
-| :--- | :--- | :--- | :--- |
-| `id` | Integer | PK, Auto Increment | Identificador único do item |
-| `pedido_id` | Integer | FK (`pedido.id`), Not Null | Pedido correspondente |
-| `produto_id` | Integer | FK (`produto.id`), Not Null | Produto selecionado |
-| `quantidade` | Integer | Not Null, $> 0$ | Quantidade comprada |
-| `preco_unitario`| Decimal(10,2) | Not Null | Preço congelado no momento da compra |
+O formulário solicita nome, CPF de 11 dígitos e telefone. Verifica CPF duplicado na lista carregada. Isso não comprova unicidade no backend nem validação dos dígitos verificadores, e não protege contra cadastros simultâneos.
 
----
+### Carrinho e desconto
 
-## 2. Cardinalidade e Mapeamento de Relacionamentos
-- **`funcionario` $\to$ `pedido`:** $1 : N$ (Um funcionário pode realizar múltiplos pedidos; cada pedido pertence a exatamente um funcionário).
-- **`cliente` $\to$ `pedido`:** $1 : N$ (Um cliente pode realizar vários pedidos; um pedido pode ter $0$ ou $1$ cliente associado).
-- **`categorias` $\to$ `produtos`:** $1 : N$ (Uma categoria contém múltiplos produtos; cada produto pertence a $1$ categoria).
-- **`pedido` $\to$ `produto`:** $N : M$ (Intermediado pela tabela associativa `item_pedido`).
+Quantidades são limitadas ao estoque carregado. O subtotal soma preço multiplicado por quantidade. A constante `CUSTOMER_DISCOUNT_RATE = 14` define desconto demonstrativo de 14% para cliente selecionado com `esta_registrado=true`, sem subtotal mínimo. Sem cliente elegível, o desconto é zero.
 
----
+A regra antiga de 15% acima de R$ 100 não corresponde ao código atual. O cálculo definitivo no backend ainda precisa ser definido e validado.
 
-## 3. Especificação das Regras de Negócio (RN)
+### Finalização e pagamento
 
-### **RN01: Validação do Desconto de Fidelidade**
-- **Gatilho:** Momento de calcular/fechar o pedido no backend.
-- **Condição Necessária:** `pedido.cliente_id IS NOT NULL` **E** `pedido.subtotal > 100.00`.
-- **Fórmula Matemática:**
-  $$\text{desconto} = \text{subtotal} \times 0{,}15$$
-  $$\text{total} = \text{subtotal} - \text{desconto}$$
-- **Exceção (Sem Desconto):** Se o cliente não for cadastrado (`cliente_id IS NULL`) OU se o subtotal for menor ou igual a R$ 100,00 (`subtotal` $\le 100{,}00$), o campo `desconto` será obrigatoriamente $0{,}00$ e o `total` será igual ao `subtotal`.
+O frontend envia `itens` com `produto_id` e `quantidade`, `cliente_id` opcional e `forma_pagamento` para `POST /venda/finalizar`. Não envia preços ou totais como fonte confiável. Formas aceitas: `dinheiro`, `pix`, `credito`, `debito`; não há gateway integrado.
 
-### **RN02: Validação e Abatimento de Estoque**
-- Antes de concluir o pedido, o sistema deve validar se `produto.estoque >= item_pedido.quantidade` para todos os itens do carrinho.
-- Se o estoque for suficiente, executa-se a atualização:
-  $$\text{estoque}_{\text{novo}} = \text{estoque}_{\text{atual}} - \text{quantidade}_{\text{comprada}}$$
-- Caso o estoque seja insuficiente, lança uma exceção HTTP 400 com a mensagem `"Estoque insuficiente para o produto [Nome]"`.
+Somente uma resposta com `success: true` e `venda.id` inteiro positivo limpa o carrinho e atualiza catálogo e histórico. Falhas preservam o carrinho. Resposta incerta exige conferir o histórico antes de repetir.
 
-### **RN03: Unicidade do CPF do Cliente**
-- Não podem existir dois clientes com o mesmo CPF cadastrados na base de dados. O campo deve ser validado no Backend.
+O último relatório registra o endpoint como draft vazio não publicado. Atomicidade, validação final de saldo, preços, descontos, baixa de estoque, rollback e concorrência permanecem pendentes de implementação e validação remota.
 
-### **RN04: Consolidação de Métricas de Venda**
-- Os relatórios consideram apenas pedidos com status `concluido`:
-  - **Diário:** $\sum \text{total}$ onde $\text{DATE}(\text{created\_at}) = \text{CURRENT\_DATE}$.
-  - **Semanal:** $\sum \text{total}$ nos últimos 7 dias a partir da data atual.
-  - **Mensal:** $\sum \text{total}$ onde o mês e ano de $\text{created\_at}$ coincidem com o mês e ano correntes.
-  
+### Sessão e métricas
+
+O token fica no estado privado do servidor, em `LoginState._auth_token`. A guarda verifica sua presença, sem consultar validade remota. Não há cookie ou expiração local de 24 horas implementados.
+
+O dashboard usa indicadores estáticos. Relatórios financeiros diário, semanal e mensal não estão integrados.
+
+## Referências
+
+- [Implementação](../farmacia/farmacia.py)
+- [Cliente HTTP](../farmacia/xano.py)
+- [Categorias](./catalogo-categorias.md)
+- [Tarefas pendentes](../openspec/changes/droga-nonimo-inventory-sales/tasks.md)

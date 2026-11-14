@@ -1,45 +1,34 @@
-# Especificação do Projeto: Sistema de Farmácia (Impacta 2026)
-**Desenvolvimento Assistido por Inteligência Artificial e Arquitetura No-Code/Low-Code**
+﻿# Especificação do projeto — DROGA-NONIMO
 
-## 1. Arquitetura do Ambiente e Ferramentas
-O ambiente de desenvolvimento foi estruturado com foco em sincronização local, documentação automatizada e suporte a agentes de IA:
-- **Frontend:** Reflex (Framework em Python para interfaces reativas)
-- **Backend:** Xano (Plataforma Backend-as-a-Service / Low-Code em nuvem)
-- **Documentação e Governança:** OpenSpec
-- **Ferramentas de Desenvolvimento e Sincronização:**
-  - Node.js / Xano CLI (`@xano/cli`)
-  - XanoScript Language Server
-  - Xano Developer MCP (`@xano/mcp`) para integração de agentes de IA
+Atualizada em 13/11/2026 para refletir o código local. O serviço remoto não foi consultado nesta revisão.
 
----
+## Arquitetura e dados
 
-## 2. Modelagem do Banco de Dados (Xano)
-O banco de dados do sistema é composto por 5 tabelas principais:
+Frontend Python com Reflex 0.10.0; backend remoto Xano, acessado pelo servidor Reflex via httpx. OpenSpec mantém requisitos e histórico.
 
-1. **`cliente`**
-   - *Descrição:* Armazena registros de clientes do sistema farmacêutico.
-   - *Campos:* `id` (Integer), `nome` (Text), `cpf` (Text), `telefone` (Text), `está_registrado` (Boolean), `criado_em` (Timestamp), `atualizado_em` (Timestamp).
+O domínio usa `cliente`, `produto`, `categoria`, `venda` e `item_venda`, além das tabelas preexistentes `user` e `event_log`. Produtos possuem imagem e categoria opcionais; categorias são hierárquicas. Os campos e referências estão no [modelo de domínio](./domain-model.md).
 
-2. **`produto`**
-   - *Descrição:* Armazena inventário de produtos e detalhes de preços.
-   - *Campos:* `id` (Integer), `nome` (Text), `código de barras` (Text), `preço` (Numeric), `estoque_quantidade` (Integer), `criado_em` (Timestamp), `atualizado_em` (Timestamp).
+## Autenticação
 
-3. **`venda`**
-   - *Descrição:* Armazena transações de vendas processadas por funcionários.
-   - *Campos:* `id` (Integer), `ID_usuário` (Reference -> `usuário`), `cliente_id` (Reference -> `cliente`), `valor_total` (Numeric), `desconto_aplicado` (Boolean), `criado_em` (Timestamp), `atualizado_em` (Timestamp).
+O frontend chama `POST /auth/login` e `POST /auth/signup`. Após sucesso, mantém o token no estado privado do servidor e passa por `/splash` antes de abrir `/dashboard`.
 
-4. **`usuário`**
-   - *Descrição:* Armazena informações do usuário e permissões de autenticação.
-   - *Campos:* `id` (Integer), `nome` (Text), `e-mail` (Text), `senha` (Password), `papel` (Integer), `senha_reset` (JSON), `criado_em` (Timestamp), `atualizado_em` (Timestamp).
+A recuperação usa `GET /reset/request-reset-link`, `POST /reset/magic-link-login` e `POST /reset/update_password`. O destino local documentado é `http://localhost:3000/redefinir-senha`. Consulte a [especificação de autenticação](../openspec/specs/authentication/spec.md).
 
-5. **`registro_de_evento`**
-   - *Descrição:* Armazena logs de atividades e eventos do sistema.
-   - *Campos:* `id` (Integer), `ID_usuário` (Reference -> `usuário`), `ação` (Text), `metadados` (JSON), `criado_em` (Timestamp).
+## Operação e limites
 
----
+Estoque permite consultar, criar e editar produtos. Categorias permite gerenciar departamentos e subcategorias. Vendas reúne catálogo, carrinho, cliente opcional, cadastro de cliente, pagamento e histórico.
 
-## 3. Endpoints de API (Autenticação)
-- **`POST /autenticacao/acesso`** — Autenticação de usuários existentes por e-mail e senha, retornando token de acesso.
-- **`POST /autenticacao/login`** — Realiza login e recupera token de autenticação.
-- **`POST /authpassword-reset`** — Processo de redefinição de senha.
-- **`POST /esquici-senha`** — Fluxo dedicado para recuperação de senha.
+O desconto visual atual é de 14% para cliente registrado, sem subtotal mínimo. A regra definitiva no backend está pendente. Dinheiro, PIX, crédito e débito são formas de pagamento registradas na interface, sem gateway real.
+
+O dashboard usa indicadores estáticos. Funcionários e Configurações não possuem telas operacionais ou rotas registradas.
+
+O último [relatório Xano](./relatorio_xano_droga_nonimo.md), de 08/11/2026, registra cadastro de cliente em draft e checkout vazio não publicado. O frontend preparado não equivale a venda persistida ou baixa de estoque concluída.
+
+## Referências e validação
+
+- [Visão geral e configuração](./project-overview.md)
+- [Mapa de arquivos, estados e rotas](./changes-map.md)
+- [Categorias](./catalogo-categorias.md)
+- [Tarefas de estoque e vendas](../openspec/changes/droga-nonimo-inventory-sales/tasks.md)
+
+Publicação, atomicidade, persistência e testes ponta a ponta continuam pendentes. Nenhuma tarefa foi marcada como concluída nesta revisão documental.
