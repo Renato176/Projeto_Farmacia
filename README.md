@@ -13,6 +13,25 @@ O projeto busca facilitar a rotina da loja, oferecendo uma visão clara dos prod
 - **Integrar pagamentos:** encaminhar o checkout para o Asaas e acompanhar o status dos pedidos.
 - **Administrar a operação:** gerenciar funcionários, perfis de acesso, dados da loja e configurações da conta.
 
+## Operador e administrador
+
+O **operador** atua no atendimento e nas vendas. O **administrador** também gerencia o catálogo, os funcionários e os dados da loja.
+
+| Permissão | Operador | Administrador |
+|---|:---:|:---:|
+| Consultar painel, estoque e categorias | Sim | Sim |
+| Cadastrar clientes e realizar vendas | Sim | Sim |
+| Consultar vendas e acompanhar pagamentos dos pedidos | Sim | Sim |
+| Cadastrar, editar e excluir produtos e categorias | Não | Sim |
+| Cadastrar, aprovar e inativar funcionários | Não | Sim |
+| Alterar perfis de acesso | Não | Sim |
+| Alterar dados da loja e consultar o diagnóstico das integrações | Não | Sim |
+| Alterar o próprio nome | Sim | Sim |
+
+Os dois perfis precisam estar com a conta **ativa** para acessar o sistema. Contas pendentes aguardam aprovação do administrador.
+
+Estornos e administração financeira exigem **autorização financeira adicional**, mesmo para administradores. O sistema também impede a inativação ou o rebaixamento do último administrador ativo.
+
 ## Como o projeto é construído
 
 A aplicação utiliza **Python e Reflex** na interface e na lógica do sistema, **Xano** para os serviços de dados e **Asaas** para a integração de pagamentos.
