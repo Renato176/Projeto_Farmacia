@@ -1,0 +1,12 @@
+{
+  "baseline": "C:\\Users\\Renato\\Desktop\\Projeto_Farmacia\\.staff-preview\\medicine-current",
+  "files": [
+    "table/produto.xs",
+    "api/farmacia/produto_POST.xs",
+    "api/farmacia/produto/produto_id_PATCH.xs",
+    "api/farmacia/produto/produto_id_PUT.xs"
+  ],
+  "records_imported": false,
+  "environment_imported": false,
+  "existing_products": "Campos novos permanecem sem classificação até conferência; não há inferência pelo nome."
+}

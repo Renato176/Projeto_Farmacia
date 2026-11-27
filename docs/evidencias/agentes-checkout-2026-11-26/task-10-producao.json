@@ -1,0 +1,98 @@
+{
+  "task": "Configurar HTTPS estável, credenciais e webhook exclusivos de Produção",
+  "reviewed_at": "2026-11-26",
+  "status": "blocked_pending_homologation_and_infrastructure",
+  "complete": false,
+  "scope": "Inspeção estática de fontes e documentação; sem consulta a ambiente, segredos, Xano ou Asaas.",
+  "production_enabled": false,
+  "production_enabled_evidence": "Não habilitada nesta execução. Estado remoto não consultado.",
+  "ready_locally": [
+    {
+      "item": "Bloqueio de criação fora do Sandbox",
+      "source": "../../../xano/api/checkout_post.xs",
+      "evidence": "Precondição aceita ASAAS_ENVIRONMENT ausente ou sandbox; pedido é persistido com ambiente sandbox."
+    },
+    {
+      "item": "Referência de nomes de configuração sem credenciais",
+      "source": "../../../.env.example",
+      "evidence": "ASAAS_API_KEY, ASAAS_ENVIRONMENT, ASAAS_WEBHOOK_TOKEN, ASAAS_RETURN_URL, PAYMENTS_ADMIN_USER_IDS e opções de sessão documentados. Arquivo não é carregado automaticamente."
+    },
+    {
+      "item": "Proteções de sessão disponíveis",
+      "source": "../../../farmacia/sessions.py",
+      "evidence": "Cookie HttpOnly, SameSite=Lax, Secure em HTTPS; HTTP remoto recusado; validação de origem por deploy_url ou lista explícita; SQLite configurável."
+    },
+    {
+      "item": "Autenticação independente do webhook disponível",
+      "source": "../../../xano/logic/checkout_event.js",
+      "evidence": "Token independente com 32–255 caracteres sem espaços e header asaas-access-token. Isso não comprova configuração de Produção."
+    }
+  ],
+  "source_gaps_before_production": [
+    {
+      "component": "Cliente do fluxo ativo",
+      "source": "../../../farmacia/payments.py",
+      "gap": "Validação aceita exclusivamente sandbox.asaas.com para checkout e fatura."
+    },
+    {
+      "component": "Criação e associação de ambiente",
+      "source": "../../../xano/api/checkout_post.xs",
+      "gap": "API e checkout URL fixos no Sandbox; ambiente do pedido literal sandbox; precondição bloqueia production."
+    },
+    {
+      "component": "Fatura, cancelamento, recuperação, conciliação e estorno",
+      "sources": [
+        "../../../xano/logic/debit_invoice.js",
+        "../../../xano/logic/cancel_payment.js",
+        "../../../xano/logic/reconciliation.js",
+        "../../../xano/logic/refund_payment.js"
+      ],
+      "gap": "Chamadas usam api-sandbox.asaas.com; fatura valida URL sandbox.asaas.com. Alteração precisa preservar o ambiente da operação em todas as etapas."
+    },
+    {
+      "component": "Adaptador alternativo",
+      "source": "../../../farmacia/asaas.py",
+      "gap": "Suporta configuração production, mas não é chamado pelo fluxo Xano atual. Não pode ser usado como evidência de suporte a Produção nem como segundo criador para o mesmo pedido."
+    },
+    {
+      "component": "Indicador administrativo",
+      "source": "../../../xano/logic/staff.js",
+      "gap": "Integração pronta para production não é comprovada pelo indicador; ambiente diferente de sandbox é nao_homologado."
+    },
+    {
+      "component": "Configuração Reflex",
+      "source": "../../../rxconfig.py",
+      "gap": "Configuração local usa backend_port 8001; domínio HTTPS estável, api_url, deploy_url e proxy de Produção não constam como configuração implantada neste arquivo."
+    }
+  ],
+  "pending_external_evidence": [
+    "Domínio definitivo e responsável pela hospedagem; domínio solicitado ao usuário pela coordenação e ainda não informado ao agente.",
+    "HTTPS estável com certificado válido, renovação e WebSocket operacional na origem final.",
+    "Proxy/servidor reconhecendo HTTPS corretamente para que sessões emitam cookie Secure; comprovar cookie, origem exata, login e restauração pelo endereço final.",
+    "Volume persistente protegido para PHARMACY_SESSION_DB e política de backup/recuperação; antes de múltiplas réplicas usar armazenamento compartilhado adequado.",
+    "Conta e chave Asaas exclusivas de Produção no cofre/variáveis do backend; não reutilizar chave nem segredo Sandbox.",
+    "Webhook exclusivo e segredo independente de Produção, URL do ambiente de dados correto, eventos de checkout, fatura, estorno e disputa compatíveis com o normalizador.",
+    "ASAAS_RETURN_URL apontando para /vendas na origem final e configurada na conta do provedor quando exigido.",
+    "Homologação financeira completa e matriz de autorização revisada antes de exposição pública.",
+    "Decisão e comprovação de isolamento entre dados, referências, eventos e recursos Sandbox e Produção.",
+    "Aprovação explícita da homologação e da liberação de Produção."
+  ],
+  "next_steps_in_order": [
+    "Manter Sandbox ativo e concluir os itens financeiros e de autorização pendentes.",
+    "Confirmar domínio e ambiente de hospedagem; preparar publicação privada com HTTPS e configuração de origem, sessão e WebSocket.",
+    "Após revisão, implementar configuração única de ambiente com allowlists exatas de hosts, associações persistidas e isolamento de dados; atualizar fontes Xano e os pacotes gerados juntos.",
+    "Adicionar testes offline de configuração inválida, ausência de chave, URLs cruzadas de ambiente e recusa de recursos de outro ambiente. Não permitir que browser escolha ambiente ou host.",
+    "Configurar segredos de Produção somente no backend e webhook exclusivo após aprovação da homologação; não substituir variáveis Sandbox de ambiente compartilhado.",
+    "Comprovar implantação HTTPS, autenticação de webhook, recusa de token incorreto, observabilidade sem segredos e plano para bloquear novas cobranças em falha.",
+    "Registrar revisão final e obter aprovação de liberação; qualquer cobrança real exige escopo autorizado e controle de conciliação."
+  ],
+  "changes_made": ["Somente este inventário sanitizado; fontes compartilhadas, ambiente e credenciais preservados."],
+  "tests_run": [],
+  "tests_not_required_reason": "Nenhuma alteração de código executável; inspeção estática e documento de pendências.",
+  "remote_actions": [],
+  "limitations": [
+    "Não se verificaram DNS, certificado, configuração remota ou existência de credenciais reais.",
+    "HTTPS, credenciais e webhook de Produção continuam sem evidência de conclusão.",
+    "O túnel temporário descrito na documentação histórica não comprova infraestrutura estável."
+  ]
+}

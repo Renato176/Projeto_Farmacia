@@ -1,0 +1,158 @@
+/* Auth uses dark surfaces inside the app's light Radix theme. Style the actual
+   input as well as its root: input props alone do not reach Radix's inner input. */
+.pharmacy-auth {
+  color-scheme: dark;
+}
+
+.pharmacy-auth .pharmacy-auth-field {
+  background: #202735;
+  border-color: #94a3b8;
+}
+
+.pharmacy-auth .pharmacy-auth-field .rt-TextFieldRoot {
+  background: transparent;
+  color: #f5f7fa;
+  box-shadow: none;
+  border: none;
+}
+
+.pharmacy-auth .pharmacy-auth-field .rt-TextFieldInput {
+  background: transparent;
+  color: #f5f7fa;
+  caret-color: #22d3ee;
+  opacity: 1;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.pharmacy-auth .pharmacy-auth-field input::placeholder {
+  color: #b8c3d4;
+  opacity: 1;
+}
+
+.pharmacy-auth .pharmacy-auth-field:focus-within {
+  border-color: #22d3ee;
+  outline: 2px solid #22d3ee;
+  outline-offset: 3px;
+}
+
+.pharmacy-auth .pharmacy-auth-field input:-webkit-autofill {
+  -webkit-text-fill-color: #f5f7fa;
+  caret-color: #22d3ee;
+  box-shadow: inset 0 0 0 1000px #202735;
+}
+
+.pharmacy-auth .pharmacy-auth-field:has(input:disabled) {
+  background: #293241;
+  cursor: not-allowed;
+}
+
+.pharmacy-auth .pharmacy-auth-field input:disabled {
+  color: #b8c3d4;
+  -webkit-text-fill-color: #b8c3d4;
+  opacity: 1;
+}
+
+.pharmacy-auth :is(.rt-CheckboxRoot, .rt-CheckboxButton)[data-state="checked"] {
+  --accent-contrast: #0b0f17;
+  color: #0b0f17;
+}
+
+.pharmacy-auth :is(a, button, .rt-CheckboxRoot, .rt-CheckboxButton):focus-visible {
+  outline: 2px solid #22d3ee;
+  outline-offset: 3px;
+}
+
+.pharmacy-auth a:hover {
+  color: #60a5fa;
+}
+
+/* Keep the green solid palette readable in nested themes and portal content. */
+.radix-themes[data-accent-color="green"] {
+  --green-9: #15803d;
+  --green-10: #166534;
+  --green-contrast: #ffffff;
+}
+
+/* Light management surfaces and dialogs share readable form states. */
+:is(.pharmacy-management, .rt-DialogContent, .rt-AlertDialogContent) :is(.rt-TextFieldRoot, .rt-TextAreaRoot, .rt-SelectTrigger) {
+  background-color: #ffffff;
+  color: #172b3a;
+  border: 1px solid #64748b;
+  border-radius: 8px;
+  box-shadow: none;
+  min-height: 44px;
+  font-size: 1rem;
+  line-height: 1.5;
+  opacity: 1;
+  color-scheme: light;
+}
+
+:is(.pharmacy-management, .rt-DialogContent, .rt-AlertDialogContent) :is(.rt-TextFieldInput, .rt-TextAreaInput) {
+  color: #172b3a;
+  background: transparent;
+  caret-color: #15803d;
+  opacity: 1;
+}
+
+:is(.pharmacy-management, .rt-DialogContent, .rt-AlertDialogContent) .rt-TextAreaInput {
+  min-height: 96px;
+  padding: 0.65rem 0.8rem;
+  resize: vertical;
+  caret-color: #15803d;
+}
+
+:is(.pharmacy-management, .rt-DialogContent, .rt-AlertDialogContent) :is(input, textarea)::placeholder {
+  color: #64748b;
+  opacity: 1;
+}
+
+:is(.pharmacy-management, .rt-DialogContent, .rt-AlertDialogContent) .rt-SelectTrigger[data-placeholder] {
+  color: #475569;
+}
+
+:is(.pharmacy-management, .rt-DialogContent, .rt-AlertDialogContent) .rt-SelectTrigger :is(span, svg) {
+  color: inherit;
+  opacity: 1;
+}
+
+:is(.pharmacy-management, .rt-DialogContent, .rt-AlertDialogContent) :is(.rt-TextFieldRoot:focus-within, .rt-TextAreaRoot:focus-within, .rt-SelectTrigger:focus-visible) {
+  border-color: #15803d;
+  outline: 2px solid #15803d;
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+:is(.pharmacy-management, .rt-DialogContent, .rt-AlertDialogContent) :is(.rt-TextFieldRoot:has(input:disabled), .rt-TextAreaRoot:has(textarea:disabled), .rt-SelectTrigger:disabled, .rt-SelectTrigger[data-disabled]) {
+  background-color: #f1f5f9;
+  color: #475569;
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+:is(.pharmacy-management, .rt-DialogContent, .rt-AlertDialogContent) :is(input:disabled, textarea:disabled) {
+  color: #475569;
+  -webkit-text-fill-color: #475569;
+  opacity: 1;
+}
+
+:is(.pharmacy-management, .rt-DialogContent, .rt-AlertDialogContent) :is(input:disabled, textarea:disabled)::placeholder {
+  color: #475569;
+  opacity: 1;
+}
+
+:is(.pharmacy-management, .rt-DialogContent, .rt-AlertDialogContent) input:-webkit-autofill {
+  -webkit-text-fill-color: #172b3a;
+  caret-color: #15803d;
+  box-shadow: inset 0 0 0 1000px #ffffff;
+}
+
+/* Disabled buttons remain recognisable and readable without becoming enabled. */
+.pharmacy-management .rt-Button:disabled,
+:is(.rt-DialogContent, .rt-AlertDialogContent) .rt-Button:disabled {
+  color: #475569;
+  background-color: #e2e8f0;
+  opacity: 1;
+  box-shadow: inset 0 0 0 1px #64748b;
+  cursor: not-allowed;
+}

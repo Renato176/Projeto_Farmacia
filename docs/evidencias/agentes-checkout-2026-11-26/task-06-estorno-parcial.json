@@ -1,0 +1,51 @@
+{
+  "task": "06-estorno-parcial",
+  "recorded_on": "2026-11-26",
+  "environment": "sandbox",
+  "pedido_id": 40,
+  "operation_key": "1328b43b-2667-48e7-b7e1-49fce507d181",
+  "expected_cents": 200,
+  "status": "blocked",
+  "complete": false,
+  "current_remote_state_confirmed": false,
+  "remote_requests_executed": 0,
+  "remote_lease": "Granted by coordinator, released after command rejection without executing requests",
+  "blocker": {
+    "type": "remote_read_permission_rejected",
+    "action": "Read-only administrative reconciliation and audit of existing Sandbox order 40",
+    "tool_result": "rejected by user",
+    "retried": false
+  },
+  "historical_evidence": {
+    "source": "../../homologacao-asaas-2026-11-16.md",
+    "historical_only": true,
+    "operation_state": "pending",
+    "financial_status": "refund_pending",
+    "pending_cents": 200,
+    "completed_cents": 0,
+    "sale_id": 3,
+    "sale_item_id": 3,
+    "product_id": 20,
+    "quantity": 1
+  },
+  "prepared_inspection": {
+    "temporary_auth": "Internal Test/acceptance_token, administrator 50; token only in process memory",
+    "business_endpoints": [
+      "GET /admin/pagamentos/conciliar?pedido_id=40",
+      "GET /admin/pagamentos/auditoria?pedido_id=40"
+    ],
+    "spacing_seconds": 5,
+    "request_timeout_seconds": 20,
+    "retry": "GET HTTP 429 only, at most twice, after 30 seconds",
+    "new_refund_request": false,
+    "refund_reconciliation_write": false,
+    "raw_payload_or_credentials_persisted": false
+  },
+  "required_to_complete": [
+    "Read the current provider state of the existing refund, without resending the original refund POST",
+    "Identify a unique provider refund matching the exact existing operation and 200 cents",
+    "Confirm provider status DONE and internal operation done before concluding",
+    "Verify that only DONE amounts count as refunded and that sales and physical stock remain unchanged"
+  ],
+  "conclusion": "Task remains open. Historical PENDING does not prove today's provider state or a completed refund. No financial or inventory mutation was attempted."
+}

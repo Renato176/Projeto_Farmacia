@@ -1,0 +1,473 @@
+{
+  "started_at": "2026-11-16T22:56:26.751Z",
+  "complete": true,
+  "pages": 3,
+  "orders": [
+    {
+      "pedido_id": 1,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 1,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 2,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 2,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 3,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 3,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 4,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 4,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 5,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 5,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 6,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 6,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 7,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 7,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 8,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 8,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 9,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 9,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 10,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 10,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 11,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 11,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 12,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 12,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 13,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 13,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 14,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 14,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 15,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 15,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 16,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 16,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 17,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 17,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 18,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 18,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 19,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 19,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 20,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 20,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 21,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 21,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 22,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 22,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 23,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 23,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 24,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 24,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 25,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 25,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 26,
+      "status": "paid",
+      "venda_id": 1,
+      "comparison": {
+        "pedido_id": 26,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 27,
+      "status": "canceled",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 27,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 28,
+      "status": "canceled",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 28,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 29,
+      "status": "canceled",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 29,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 31,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 31,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 32,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 32,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 33,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 33,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 34,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 34,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 35,
+      "status": "pending",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 35,
+        "payment_id": "pay_0_qqdgtas5ued2w8",
+        "provider_status": "PENDING",
+        "result": "matched",
+        "financial_status": "none",
+        "total_centavos": 860,
+        "estornado_centavos": 0,
+        "estorno_pendente_centavos": 0,
+        "saldo_apos_estorno_centavos": 860,
+        "reason": null
+      }
+    },
+    {
+      "pedido_id": 36,
+      "status": "canceled",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 36,
+        "payment_id": "pay_0_utdog7o2n5kt3r",
+        "provider_status": "PENDING",
+        "result": "matched",
+        "financial_status": "none",
+        "total_centavos": 860,
+        "estornado_centavos": 0,
+        "estorno_pendente_centavos": 0,
+        "saldo_apos_estorno_centavos": 860,
+        "reason": null
+      }
+    },
+    {
+      "pedido_id": 37,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 37,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 38,
+      "status": "canceled",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 38,
+        "payment_id": "pay_0_5q3i9bidmpcdf0",
+        "provider_status": "PENDING",
+        "result": "matched",
+        "financial_status": "none",
+        "total_centavos": 860,
+        "estornado_centavos": 0,
+        "estorno_pendente_centavos": 0,
+        "saldo_apos_estorno_centavos": 860,
+        "reason": null
+      }
+    },
+    {
+      "pedido_id": 39,
+      "status": "canceled",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 39,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 40,
+      "status": "paid",
+      "venda_id": 3,
+      "comparison": {
+        "pedido_id": 40,
+        "payment_id": "pay_0_e5t4b0mqlrv19g",
+        "provider_status": "CONFIRMED",
+        "result": "manual_review",
+        "financial_status": "refund_pending",
+        "total_centavos": 860,
+        "estornado_centavos": 0,
+        "estorno_pendente_centavos": 200,
+        "saldo_apos_estorno_centavos": 860,
+        "reason": "financial_follow_up"
+      }
+    },
+    {
+      "pedido_id": 41,
+      "status": "pending",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 41,
+        "payment_id": "pay_0_4wzvw3wu4bgs7z",
+        "provider_status": "PENDING",
+        "result": "matched",
+        "financial_status": "none",
+        "total_centavos": 1633,
+        "estornado_centavos": 0,
+        "estorno_pendente_centavos": 0,
+        "saldo_apos_estorno_centavos": 1633,
+        "reason": null
+      }
+    },
+    {
+      "pedido_id": 42,
+      "status": "pending",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 42,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 43,
+      "status": "failed",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 43,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    },
+    {
+      "pedido_id": 44,
+      "status": "canceled",
+      "venda_id": null,
+      "comparison": {
+        "pedido_id": 44,
+        "result": "manual_review",
+        "reason": "provider_lookup_not_unique"
+      }
+    }
+  ],
+  "finished_at": "2026-11-16T23:01:26.599Z"
+}

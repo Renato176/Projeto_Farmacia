@@ -1,0 +1,110 @@
+{
+  "task": "Publicacao das correcoes de estornos e conciliacao no Xano",
+  "verified_at_utc": "2026-11-27T13:46:18.551616+00:00",
+  "published_at_utc": "2026-11-27T13:44:43.559Z",
+  "workspace_id": 169234,
+  "branch": "v1",
+  "provider_environment": "Sandbox",
+  "status": "published_and_definitions_verified",
+  "deployment_http": 200,
+  "definitions_published": 5,
+  "definitions_before": 68,
+  "definitions_after": 68,
+  "other_definitions_unchanged": 63,
+  "transaction": true,
+  "records_imported": false,
+  "environment_imported": false,
+  "delete": false,
+  "truncate": false,
+  "partial": true,
+  "preview_sha256": "67dcc2fb5713fe5de320115f029f12dae8c972ea1fd35e1a58ea8c73a78222c5",
+  "preview_summary": {
+    "table": {
+      "created": 0,
+      "updated": 0,
+      "deleted": 0,
+      "truncated": 0,
+      "unchanged": 0
+    },
+    "query": {
+      "created": 0,
+      "updated": 5,
+      "deleted": 0,
+      "truncated": 0,
+      "unchanged": 0
+    },
+    "message": {
+      "created": 0,
+      "updated": 0,
+      "deleted": 0,
+      "truncated": 0,
+      "unchanged": 0
+    }
+  },
+  "routes": [
+    {
+      "route": "admin/pagamentos",
+      "verb": "GET",
+      "lambdas": 1,
+      "before_sha256": "70f392c52fa24f4abe2c29152c2d94806ad278518668f03a728ed8ab46ebddfc",
+      "after_sha256": "424c5386a13476f07072685ec09bece695e29b5c39866b195b85796f9b1fc6a4",
+      "outside_lambdas_unchanged": true,
+      "published_sha256": "82d78002147310026252d738f18335924c5c278977f1390f5587b4800e700d18",
+      "published_lambdas_match_tested_sources": true,
+      "staff_guard_preserved": true
+    },
+    {
+      "route": "admin/pagamentos/auditoria",
+      "verb": "GET",
+      "lambdas": 1,
+      "before_sha256": "0438cd900c1139d917d542844d934ad5c296a3e6298385b70916810f45b51c02",
+      "after_sha256": "72f35d6add8fd1adc7e58c34ad8af3b113f6ec7c888c66d695f4d28266fe9f6a",
+      "outside_lambdas_unchanged": true,
+      "published_sha256": "047cc76dd345e1b7dbbd8e147e74f42902e4bf936b4c136de79834fa7e5380b3",
+      "published_lambdas_match_tested_sources": true,
+      "staff_guard_preserved": true
+    },
+    {
+      "route": "admin/pagamentos/conciliar",
+      "verb": "GET",
+      "lambdas": 2,
+      "before_sha256": "daab5dc951e43cfffec2de9f6d37654dbe4634164d76899736c37427dbde5156",
+      "after_sha256": "04ecceb4831595e1d237acbd11e14676d5e81dd74b711474475f020c6b4fbe30",
+      "outside_lambdas_unchanged": true,
+      "published_sha256": "68db2ea855c8b7b62c7f2a220a180d1d88aa19f95df7f56e7789a2d28cde4245",
+      "published_lambdas_match_tested_sources": true,
+      "staff_guard_preserved": true
+    },
+    {
+      "route": "admin/pagamentos/estornar",
+      "verb": "POST",
+      "lambdas": 2,
+      "before_sha256": "0273c3f83ca6b432fe0b3dba98fd4a8f118be29a26754bcc6396c8319dc1cf10",
+      "after_sha256": "83f75c8c12864021b0acd478355feb4d64745d338639ddb3092cda18c6079a22",
+      "outside_lambdas_unchanged": true,
+      "published_sha256": "c960af7b3e655a1c6c6ab2fad85c61fe8fd4c1e78e852ecd28275cea1f523467",
+      "published_lambdas_match_tested_sources": true,
+      "staff_guard_preserved": true
+    },
+    {
+      "route": "admin/pagamentos/estornos/conciliar",
+      "verb": "POST",
+      "lambdas": 2,
+      "before_sha256": "5f9b8a7b432cbcec7b0498e929c2646ac084b500ee02409c9f990d97a0a863ce",
+      "after_sha256": "d1c5a1593e3e8f09c840e3210e7823fe62b4aa56b2d3d4fc32426d70eea9a56a",
+      "outside_lambdas_unchanged": true,
+      "published_sha256": "1af8ad0ef35575b936a45ab865527180b5c93831e38d8a41eadba6bd2342a9ab",
+      "published_lambdas_match_tested_sources": true,
+      "staff_guard_preserved": true
+    }
+  ],
+  "local_refund_tests_passed": 31,
+  "new_refunds_requested": 0,
+  "payment_provider_calls": 0,
+  "temporary_auth_functions_created": 0,
+  "limitations": [
+    "Post-publication verification compared exported endpoint definitions and lambda source, not a financial operation.",
+    "No commercial records imported; row-level before/after hashes were not collected in this publication.",
+    "Real full/partial refund and payment homologation remain open; this publication does not approve Production."
+  ]
+}

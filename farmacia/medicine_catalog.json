@@ -1,0 +1,61 @@
+{
+  "tipo_medicamento": {
+    "default": "nao_classificado",
+    "filter": "Todos os tipos",
+    "values": {
+      "nao_classificado": "Tipo a conferir",
+      "generico": "Genérico",
+      "similar": "Similar",
+      "referencia": "Referência",
+      "outro": "Outro medicamento",
+      "nao_medicamento": "Não é medicamento"
+    }
+  },
+  "armazenamento": {
+    "default": "nao_informado",
+    "filter": "Toda conservação",
+    "values": {
+      "nao_informado": "Conservação a conferir",
+      "ambiente": "Temperatura ambiente",
+      "refrigerado": "Geladeira",
+      "congelado": "Congelado"
+    }
+  },
+  "lista_controle": {
+    "default": "nao_informado",
+    "filter": "Todas as listas",
+    "values": {
+      "nao_informado": "Controle a conferir",
+      "nao_controlado": "Sem controle especial",
+      "A1": "A1",
+      "A2": "A2",
+      "A3": "A3",
+      "B1": "B1",
+      "B2": "B2",
+      "C1": "C1",
+      "C2": "C2",
+      "C3": "C3",
+      "C4": "C4",
+      "C5": "C5",
+      "outro": "Outro controle especial"
+    }
+  },
+  "tipo_receita": {
+    "default": "nao_informado",
+    "filter": "Todas as receitas",
+    "values": {
+      "nao_informado": "Receita a conferir",
+      "nao_se_aplica": "Não se aplica",
+      "isento": "Isento de prescrição",
+      "simples": "Receita simples",
+      "retencao": "Receita com retenção",
+      "controle_especial": "Controle especial · branca (2 vias)",
+      "notificacao_a": "Notificação A · amarela",
+      "notificacao_b": "Notificação B · azul",
+      "notificacao_b2": "Notificação B2 · azul",
+      "retinoides": "Notificação especial · retinoides",
+      "talidomida": "Notificação especial · talidomida",
+      "especial_outro": "Outro receituário especial"
+    }
+  }
+}

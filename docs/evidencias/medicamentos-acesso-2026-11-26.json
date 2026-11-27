@@ -1,0 +1,168 @@
+{
+  "date": "2026-11-26",
+  "deployment": {
+    "status": 200,
+    "at": "2026-11-26T20:35:27.500Z",
+    "definitions": 4,
+    "elapsed_seconds": 1.606,
+    "imported_records": false,
+    "imported_environment": false
+  },
+  "confirmed_http_checks": [
+    {
+      "method": "GET",
+      "route": "/produto",
+      "actor": "anonymous",
+      "status": 401
+    },
+    {
+      "method": "GET",
+      "route": "/me",
+      "actor": "active_administrator",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "route": "/produto",
+      "actor": "unapproved_account",
+      "status": 403
+    },
+    {
+      "method": "GET",
+      "route": "/admin/funcionarios",
+      "actor": "unapproved_account",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "route": "/venda",
+      "actor": "active_administrator",
+      "status": 410
+    },
+    {
+      "method": "POST",
+      "route": "/item_venda",
+      "actor": "active_administrator",
+      "status": 410
+    },
+    {
+      "method": "POST",
+      "route": "/venda/finalizar",
+      "actor": "active_administrator",
+      "status": 410
+    },
+    {
+      "method": "POST",
+      "route": "/produto",
+      "actor": "active_administrator",
+      "status": 200,
+      "verified": "generic/refrigerated/B2 fields persisted on zero-stock fixture"
+    },
+    {
+      "method": "PATCH",
+      "route": "/produto/24",
+      "actor": "active_administrator",
+      "status": 200,
+      "verified": "similar/A1 fields persisted"
+    },
+    {
+      "method": "PATCH",
+      "route": "/produto/24",
+      "actor": "active_administrator",
+      "status": 400,
+      "verified": "controlled plus prescription-exempt rejected; following GET retained A1"
+    }
+  ],
+  "rate_limited_steps": {
+    "status": 429,
+    "limit": "10 requests / 20 seconds",
+    "steps": [
+      "first PUT /produto/24",
+      "first DELETE /produto/24"
+    ],
+    "resolved": true
+  },
+  "resumed_checks": {
+    "at": "2026-11-26T20:47:49.877Z",
+    "checks": [
+      {
+        "method": "GET",
+        "route": "/produto/24",
+        "http": 200,
+        "expected": 200,
+        "passed": true
+      },
+      {
+        "method": "PUT",
+        "route": "/produto/24",
+        "http": 200,
+        "expected": 200,
+        "passed": true
+      },
+      {
+        "method": "GET",
+        "route": "/produto/24",
+        "http": 200,
+        "expected": 200,
+        "passed": true
+      },
+      {
+        "method": "DELETE",
+        "route": "/produto/24",
+        "http": 200,
+        "expected": 200,
+        "passed": true
+      }
+    ]
+  },
+  "fixture_ids_removed": [
+    23,
+    24
+  ],
+  "temporary_internal_function_removed": true,
+  "commercial_integrity_before": {
+    "vendas": {
+      "count": 3,
+      "sha256": "b9018055a8294e6d68ac0a949abb1c12a50cbf983caf464c820bbd9befae9613"
+    },
+    "itens": {
+      "count": 3,
+      "sha256": "485b241687068331ed862d50dd49da060245f6a31d7eb9e025d5fc3d330df429"
+    },
+    "produtos": {
+      "count": 14,
+      "sha256": "3325adacec2753e9dc4115fe455db10c94ad3e5a76cb9113eade438c9c637107"
+    },
+    "pedidos": {
+      "count": 44,
+      "sha256": "724da647faf8d5afab2d9baa229f024ffea8f9aa45dcde9ca1e1b47a132e53c0"
+    }
+  },
+  "commercial_integrity_after": {
+    "vendas": {
+      "count": 3,
+      "sha256": "b9018055a8294e6d68ac0a949abb1c12a50cbf983caf464c820bbd9befae9613"
+    },
+    "itens": {
+      "count": 3,
+      "sha256": "485b241687068331ed862d50dd49da060245f6a31d7eb9e025d5fc3d330df429"
+    },
+    "produtos": {
+      "count": 14,
+      "sha256": "3325adacec2753e9dc4115fe455db10c94ad3e5a76cb9113eade438c9c637107"
+    },
+    "pedidos": {
+      "count": 44,
+      "sha256": "724da647faf8d5afab2d9baa229f024ffea8f9aa45dcde9ca1e1b47a132e53c0"
+    }
+  },
+  "commercial_hashes_equal": true,
+  "remaining": [
+    "active operator HTTP matrix",
+    "previous token revocation",
+    "public signup and password recovery",
+    "last administrator concurrency",
+    "employee idempotency and duplicate writes",
+    "pharmacist review of real products"
+  ]
+}

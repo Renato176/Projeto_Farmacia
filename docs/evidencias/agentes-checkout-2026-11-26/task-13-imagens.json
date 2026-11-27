@@ -1,0 +1,286 @@
+{
+  "task": "inventory-imagem-url-rollback-concorrencia",
+  "at": "2026-11-27T13:51:50.735Z",
+  "status": "image_persistence_passed_remaining_composite_scope_deferred",
+  "checks": [
+    {
+      "method": "POST",
+      "route": "/api:meta/workspace/169234/function/run",
+      "http": 200,
+      "expected": [
+        200
+      ],
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "route": "/api:M6el3Cg8/me",
+      "http": 200,
+      "expected": [
+        200
+      ],
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "route": "/api:meta/workspace/169234/table/908190/content",
+      "http": 200,
+      "expected": [
+        200
+      ],
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "route": "/api:meta/workspace/169234/table/908192/content",
+      "http": 200,
+      "expected": [
+        200
+      ],
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "route": "/api:meta/workspace/169234/table/908189/content",
+      "http": 200,
+      "expected": [
+        200
+      ],
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "route": "/api:meta/workspace/169234/table/914947/content",
+      "http": 200,
+      "expected": [
+        200
+      ],
+      "passed": true
+    },
+    {
+      "method": "POST",
+      "route": "/api:M6el3Cg8/produto",
+      "http": 200,
+      "expected": [
+        200,
+        201
+      ],
+      "passed": true
+    },
+    {
+      "assertion": "POST response",
+      "passed": true,
+      "image_url": "https://example.invalid/task13-create.png",
+      "product_id": 25
+    },
+    {
+      "method": "GET",
+      "route": "/api:M6el3Cg8/produto/25",
+      "http": 200,
+      "expected": [
+        200
+      ],
+      "passed": true
+    },
+    {
+      "assertion": "GET after POST",
+      "passed": true,
+      "image_url": "https://example.invalid/task13-create.png",
+      "product_id": 25
+    },
+    {
+      "method": "PATCH",
+      "route": "/api:M6el3Cg8/produto/25",
+      "http": 200,
+      "expected": [
+        200
+      ],
+      "passed": true
+    },
+    {
+      "assertion": "PATCH response",
+      "passed": true,
+      "image_url": "https://example.invalid/task13-patch.png",
+      "product_id": 25
+    },
+    {
+      "method": "GET",
+      "route": "/api:M6el3Cg8/produto/25",
+      "http": 200,
+      "expected": [
+        200
+      ],
+      "passed": true
+    },
+    {
+      "assertion": "GET after PATCH",
+      "passed": true,
+      "image_url": "https://example.invalid/task13-patch.png",
+      "product_id": 25
+    },
+    {
+      "method": "PUT",
+      "route": "/api:M6el3Cg8/produto/25",
+      "http": 200,
+      "expected": [
+        200
+      ],
+      "passed": true
+    },
+    {
+      "assertion": "PUT response",
+      "passed": true,
+      "image_url": "https://example.invalid/task13-put.png",
+      "product_id": 25
+    },
+    {
+      "method": "GET",
+      "route": "/api:M6el3Cg8/produto/25",
+      "http": 200,
+      "expected": [
+        200
+      ],
+      "passed": true
+    },
+    {
+      "assertion": "GET after PUT",
+      "passed": true,
+      "image_url": "https://example.invalid/task13-put.png",
+      "product_id": 25
+    },
+    {
+      "method": "GET",
+      "route": "/api:M6el3Cg8/produto/25",
+      "http": 200,
+      "expected": [
+        200
+      ],
+      "passed": true
+    },
+    {
+      "method": "DELETE",
+      "route": "/api:M6el3Cg8/produto/25",
+      "http": 200,
+      "expected": [
+        200
+      ],
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "route": "/api:M6el3Cg8/produto/25",
+      "http": 404,
+      "expected": [
+        404
+      ],
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "route": "/api:meta/workspace/169234/table/908190/content",
+      "http": 200,
+      "expected": [
+        200
+      ],
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "route": "/api:meta/workspace/169234/table/908192/content",
+      "http": 200,
+      "expected": [
+        200
+      ],
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "route": "/api:meta/workspace/169234/table/908189/content",
+      "http": 200,
+      "expected": [
+        200
+      ],
+      "passed": true
+    },
+    {
+      "method": "GET",
+      "route": "/api:meta/workspace/169234/table/914947/content",
+      "http": 200,
+      "expected": [
+        200
+      ],
+      "passed": true
+    }
+  ],
+  "historical": {
+    "rollback": {
+      "status": "proven-by-draft-transaction-probe",
+      "source": "../../homologacao-asaas-2026-11-15.md",
+      "scope": "Four writes followed by expected exception; no order, sale, item or stock change persisted. Not a forced failure of the published finalization endpoint."
+    },
+    "concurrency": {
+      "status": "proven-on-published-checkout",
+      "source": "../../homologacao-asaas-2026-11-16.md",
+      "scope": "Operators 50/51, product22 stock1, order44; one reservation only, loser400; cancellation restored stock1."
+    }
+  },
+  "limitations": [
+    "Image URL persistence does not validate image HTTP availability or browser rendering.",
+    "Historical rollback and concurrency are evidence from November15/16; they are not a new execution under the current staff guards."
+  ],
+  "previous_attempts": [
+    {
+      "date": "2026-11-26",
+      "status": "approval_denied",
+      "remote_calls_executed": 0
+    }
+  ],
+  "before": {
+    "vendas": {
+      "count": 3,
+      "sha256": "b9018055a8294e6d68ac0a949abb1c12a50cbf983caf464c820bbd9befae9613"
+    },
+    "itens": {
+      "count": 3,
+      "sha256": "485b241687068331ed862d50dd49da060245f6a31d7eb9e025d5fc3d330df429"
+    },
+    "produtos": {
+      "count": 14,
+      "sha256": "8923dd4432436a07a308e8c10d36ce4a8fc38a389f86d84998e94b426142da3c"
+    },
+    "pedidos": {
+      "count": 44,
+      "sha256": "724da647faf8d5afab2d9baa229f024ffea8f9aa45dcde9ca1e1b47a132e53c0"
+    }
+  },
+  "fixture": {
+    "id": 25,
+    "marker": "TASK13-IMAGE-1795787510736",
+    "stock": 0,
+    "removed": true
+  },
+  "image_url_persistence": "passed",
+  "after": {
+    "vendas": {
+      "count": 3,
+      "sha256": "b9018055a8294e6d68ac0a949abb1c12a50cbf983caf464c820bbd9befae9613"
+    },
+    "itens": {
+      "count": 3,
+      "sha256": "485b241687068331ed862d50dd49da060245f6a31d7eb9e025d5fc3d330df429"
+    },
+    "produtos": {
+      "count": 14,
+      "sha256": "8923dd4432436a07a308e8c10d36ce4a8fc38a389f86d84998e94b426142da3c"
+    },
+    "pedidos": {
+      "count": 44,
+      "sha256": "724da647faf8d5afab2d9baa229f024ffea8f9aa45dcde9ca1e1b47a132e53c0"
+    }
+  },
+  "business_integrity": true,
+  "finished_at": "2026-11-27T13:53:21.838Z",
+  "composite_task_complete": false,
+  "temporary_auth_function_removed": true,
+  "remaining_scope": "../../pendencias-pos-homologacao-2026-11-27.md"
+}

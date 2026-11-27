@@ -24,7 +24,11 @@ async def request(
     payload: dict[str, Any] | None = None,
     auth_token: str = "",
     base_url: str | None = None,
+    timeout: float = 10.0,
 ) -> httpx.Response:
+    from farmacia import sessions
+    if auth_token and sessions.store().revoked(auth_token):
+        return httpx.Response(401, json={'message': 'Sessão encerrada. Entre novamente.'})
     headers = {}
     if auth_token:
         headers["Authorization"] = f"Bearer {auth_token}"
@@ -36,7 +40,7 @@ async def request(
             params=params,
             json=payload,
             headers=headers,
-            timeout=10.0,
+            timeout=timeout,
         )
 
 

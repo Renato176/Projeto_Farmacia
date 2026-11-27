@@ -1,0 +1,117 @@
+{
+  "task": "Concluir DEBIT_CARD pela fatura hospedada; crédito via API não satisfaz este item",
+  "date": "2026-11-26",
+  "status": "pending_real_hosted_debit_payment",
+  "homologated": false,
+  "scope": "Investigação de fontes locais e documentação pública oficial; testes locais com transporte substituído. Sem navegador, acesso remoto Xano/Asaas, credenciais, emails, builds ou alteração de fontes compartilhadas/checklist.",
+  "requirements_reviewed": [
+    "AGENTS.md",
+    "openspec/changes/archive/2026-11-27-asaas-checkout-homologacao/tasks.md",
+    "openspec/changes/archive/2026-11-27-asaas-checkout-homologacao/design.md",
+    "openspec/changes/archive/2026-11-27-asaas-checkout-homologacao/specs/payments/spec.md",
+    "docs/integracao-asaas.md",
+    "docs/homologacao-asaas-2026-11-15.md",
+    "docs/homologacao-asaas-2026-11-16.md",
+    "docs/evidencias/conciliacao-asaas-2026-11-16.json"
+  ],
+  "official_sources": [
+    {
+      "url": "https://docs.asaas.com/docs/cobrancas-via-cartao-de-credito",
+      "access": "Consulta pública por ferramenta de pesquisa web nesta rodada, sem navegador autenticado",
+      "finding": "Seção Cartão de débito: dados de débito não podem ser enviados diretamente pela API; disponibilizar a opção pela invoiceUrl usando billingType CREDIT_CARD ou UNDEFINED.",
+      "implication": "CREDIT_CARD na emissão da fatura é compatível com a entrada oficial para débito. Só o método efetivamente pago comprova DEBIT_CARD; não substituir o payload de emissão sem evidência."
+    },
+    {
+      "url": "https://docs.asaas.com/docs/webhook-para-cobrancas",
+      "access": "Página oficial aberta pela ferramenta de pesquisa web nesta rodada",
+      "finding": "Eventos trazem event e payment. PAYMENT_CONFIRMED indica pagamento efetuado; PAYMENT_RECEIVED indica recebimento com saldo disponível. PAYMENT_CREATED, PAYMENT_AUTHORIZED e visualização da fatura não equivalem a conclusão paga."
+    },
+    {
+      "url": "https://docs.asaas.com/docs/criar-cobran%C3%A7a-com-3ds",
+      "access": "Conteúdo oficial retornado pela pesquisa web nesta rodada",
+      "finding": "Guia de 3DS para crédito prevê redirecionamento do pagador quando há desafio e acompanhamento por webhook; descreve limitação de teste do desafio em Sandbox.",
+      "limitation": "Esse guia de crédito não comprova execução de 3DS em débito hospedado. Qualquer reCAPTCHA ou desafio apresentado exige usuário; nenhuma tentativa de contorno."
+    }
+  ],
+  "historical_evidence": [
+    {
+      "source": "docs/homologacao-asaas-2026-11-15.md",
+      "orders": [35, 36],
+      "finding": "Pedido 35: fatura emitida por 860 centavos e opção débito visível, conclusão interrompida por reCAPTCHA indisponível. Recuperação associou a fatura existente sem nova emissão. Pedido 36: reenvio da chave recuperou o mesmo pedido; cancelamento solicitado.",
+      "limitation": "Histórico não comprova pagamento DEBIT_CARD nem estado atual desses pedidos."
+    },
+    {
+      "source": "docs/homologacao-asaas-2026-11-15.md",
+      "order": 40,
+      "finding": "Pagamento CREDIT_CARD via API, venda 3 e item 3 documentados; não satisfaz débito nem conclusão hospedada."
+    },
+    {
+      "source": "docs/evidencias/conciliacao-asaas-2026-11-16.json",
+      "order": 41,
+      "finding": "Snapshot arquivado: pending, venda_id null, payment_id pay_0_4wzvw3wu4bgs7z, provider_status PENDING, total 1633 centavos. O relatório não contém billingType para comprovar débito.",
+      "user_report": "O usuário informa CREDIT_CARD para pedido 41; isso não satisfaz DEBIT_CARD.",
+      "limitation": "Sem nova consulta remota nesta rodada. Não inferir estado atual ou homologação a partir do snapshot."
+    }
+  ],
+  "code_findings": [
+    {
+      "source": "xano/logic/debit_invoice.js",
+      "finding": "createDebitInvoice emite POST /v3/payments Sandbox com total persistido, referência farmacia-fatura-ID e billingType CREDIT_CARD, sem dados do cartão; retorna invoiceUrl validada. findDebitInvoice faz leitura por referência, exige resultado único, valor e URL válidos; não confirma venda."
+    },
+    {
+      "source": "xano/logic/checkout_event.js",
+      "finding": "PAYMENT_CONFIRMED/PAYMENT_RECEIVED preservam o método efetivo: DEBIT_CARD vira debito, CREDIT_CARD vira credito. Valores inválidos produzem total_centavos null; dados de cartão não integram o payload reduzido."
+    },
+    {
+      "source": "xano/api/asaas_webhook_post.xs",
+      "finding": "Fonte local autentica webhook, correlaciona ID e referência, deduplica event_id e exige reserva ativa e total correspondente para criar venda/itens; grava método efetivo e consome reserva sem segunda baixa. Pagamento inconsistente segue manual_review.",
+      "limitation": "Leitura estática da fonte; não prova transação, concorrência ou versão publicada no Xano atual."
+    },
+    {
+      "source": "docs/integracao-asaas.md",
+      "finding": "Fluxo operacional usa Xano; farmacia/asaas.py é adaptador independente não chamado pelo fluxo atual. Testar apenas esse adaptador não cobre o débito hospedado operacional."
+    }
+  ],
+  "local_verification": {
+    "command": "node --test tests/test_debit.cjs tests/test_hosted_debit_task03.cjs tests/test_xano_logic.cjs",
+    "exit_code": 0,
+    "passed": 26,
+    "failed": 0,
+    "new_tests": 5,
+    "new_test_file": "tests/test_hosted_debit_task03.cjs",
+    "covered": [
+      "PAYMENT_CONFIRMED e PAYMENT_RECEIVED mantêm débito efetivo, sem converter crédito para débito",
+      "Autorização, análise de risco, visualização, recusa e falha de desafio não sinalizam paid",
+      "Centavos inválidos não fornecem total para liquidação; payload reduzido omite dados de cartão",
+      "Execução do bloco provedor real de checkout_post.xs roteia debito para fatura hospedada, com valor e referência persistidos e sem chamada de pagamento com cartão",
+      "Recuperação DEBIT_CARD usa uma única leitura e recusa paginação incompleta, múltiplos resultados, exclusão, valor/referência divergentes e URL não confiável",
+      "Suíte existente: desconto, cliente identificado, incerteza de emissão, cancelamento e correspondência das funções testadas com fontes locais de endpoints"
+    ],
+    "limitation": "São testes locais com fixtures e transporte substituído; não homologam Asaas, persistência Xano, envio de webhook, reserva/estoque reais ou desafio de segurança. Nenhum build foi executado."
+  },
+  "real_gaps": [
+    "Ausência de evidência nova de conclusão pela invoiceUrl com billingType efetivo DEBIT_CARD.",
+    "Ausência de evento autêntico processado ligado ao mesmo pedido/pagamento com valor em centavos e DEBIT_CARD.",
+    "Ausência de cadeia remota comprovada pedido → evento → venda debito → itens → reserva consumida e saldo sem segunda baixa para esse método.",
+    "ReCAPTCHA impediu a conclusão histórica; disponibilidade atual e eventual desafio 3DS não foram observados por este agente."
+  ],
+  "shared_source_proposal": {
+    "edits_applied": false,
+    "functional_defect_proved": false,
+    "decision": "Nenhuma correção funcional proposta nesta rodada: emissão CREDIT_CARD com invoiceUrl segue orientação oficial. Lacuna comprovada é evidência de homologação, não necessidade de trocar billingType de emissão. Qualquer futura alteração em fonte compartilhada deve ser proposta ao coordenador antes da edição."
+  },
+  "coordinator_update": {
+    "source": "Mensagem do usuário/root nesta rodada",
+    "finding": "Usuário logou; Pix sem chave e dispositivo não autorizado, autorização pendente. Root reportou compile dry OK, 96 Python e 69 JS, e remoção de função temporária Xano.",
+    "limitation": "Informação atribuída ao coordenador, não executada/verificada aqui. Não comprova débito e não foi somada aos 26 testes desta task. Orientação recebida: concluir localmente sem esperar browser ou iniciar operações remotas."
+  },
+  "handoff_acceptance": [
+    "Coordenador deve consultar o estado atual antes de reutilizar qualquer pedido histórico; não pagar pedido 41 como se comprovasse débito nem recriar cobrança incerta.",
+    "Com fixture autorizada e saldo conhecido, registrar uma única tentativa debito, chave, total, reserva e invoiceUrl. Confirmar que a opção débito está disponível; dados do cartão ficam no Asaas.",
+    "Se houver reCAPTCHA/3DS, usuário conclui o desafio. Sem conclusão, registrar bloqueio observado, sem simular homologação.",
+    "Registrar evento autêntico PAYMENT_CONFIRMED ou PAYMENT_RECEIVED, billingType DEBIT_CARD, ID do pagamento, referência exata e total correspondente; retorno visual ou CREDIT_CARD não bastam.",
+    "Consultar pedido pago, venda debito, itens e saldo: reserva consumida uma única vez, sem segunda baixa. Releitura/evento posterior não pode criar nova venda ou movimento de estoque.",
+    "Somente após essa cadeia de provas propor conclusão ao root; checklist compartilhado permanece aberto."
+  ],
+  "shared_checklist_changed": false
+}

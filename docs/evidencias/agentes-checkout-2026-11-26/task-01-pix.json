@@ -1,0 +1,96 @@
+{
+  "task": "Configurar/verificar chave Pix Sandbox e concluir PIX com evento, venda, itens e estoque",
+  "date": "2026-11-26",
+  "status": "blocked_user_device",
+  "homologated": false,
+  "requirements_reviewed": [
+    "openspec/changes/archive/2026-11-27-asaas-checkout-homologacao/tasks.md",
+    "docs/integracao-asaas.md",
+    "docs/homologacao-asaas-2026-11-16.md"
+  ],
+  "scope": "Revisao oficial e teste local. Nenhuma criacao de chave, cobranca, simulacao de pagamento, leitura de API key ou consulta Xano por este agente.",
+  "browser": {
+    "user_reported_authenticated": true,
+    "shared_url": "https://sandbox.asaas.com/dashboard/home",
+    "observed_by_this_agent": false,
+    "tool_error": "Codex tool call for unknown thread",
+    "failed_observations": [
+      "readPage",
+      "readPage",
+      "runPlaywrightCode visible body innerText"
+    ],
+    "lease_released_to_coordinator": true,
+    "coordinator_observation": {
+      "date_utc": "2026-11-27",
+      "url": "https://sandbox.asaas.com/pixAddressKey/index",
+      "key_count_message": "Voce ainda nao possui chaves cadastradas",
+      "device_heading": "Dispositivo Pix nao cadastrado",
+      "device_message": "Este dispositivo nao pode gerenciar chaves Pix",
+      "register_key_disabled": true,
+      "device_link": "/pixAuthorizedDevice/index",
+      "account_changed": false,
+      "user_device_authorization_requested": true
+    },
+    "limitation": "Observacao direta feita pelo coordenador na sessao compartilhada; subagente nao acessou o browser. O bloqueio comprovado e o gerenciamento de chaves neste dispositivo; nao extrapolar para todos os recebimentos ou APIs."
+  },
+  "historical_evidence": {
+    "date": "2026-11-16",
+    "source": "docs/homologacao-asaas-2026-11-16.md",
+    "pix_order": 43,
+    "status": "failed",
+    "url": null,
+    "key_registration_requested": true,
+    "key_activation_proved": false,
+    "scope": "Historico apenas; nao representa estado atual."
+  },
+  "official_sources": [
+    {
+      "url": "https://docs.asaas.com/docs/checkout-para-pix",
+      "finding": "Checkout avulso usa billingTypes PIX e chargeTypes DETACHED; callback nao confirma. Webhook CHECKOUT_PAID autentico confirma conclusao; deduplicar pelo ID."
+    },
+    {
+      "url": "https://docs.asaas.com/docs/faq-sandbox",
+      "finding": "Chave recem-cadastrada exige QR novo; pagamentos de QR suportados usam outra conta Sandbox com saldo. Remocao de chave nao esta disponivel. Pix desabilitado pode exigir regularizacao dos dados comerciais."
+    },
+    {
+      "url": "https://docs.asaas.com/reference/criar-uma-chave",
+      "finding": "API cria apenas EVP, com intervalo minimo de um minuto. Consultar estado da chave existente antes de considerar nova criacao."
+    },
+    {
+      "url": "https://docs.asaas.com/docs/o-que-pode-ser-testado",
+      "finding": "Listar e recuperar chaves e QR estao disponiveis; pagamento de QR possui restricoes; nao declarar homologacao apenas pela emissao."
+    }
+  ],
+  "local_verification": {
+    "command": "node --test tests/test_xano_logic.cjs",
+    "passed": 10,
+    "failed": 0,
+    "covered": [
+      "Preco de catalogo e centavos",
+      "Desconto de 14%",
+      "Estoque e quantidade",
+      "Autenticacao do webhook",
+      "IDs unicos e total pago",
+      "Eventos created/canceled nao confirmam venda"
+    ],
+    "limitation": "Fixtures locais nao comprovam chave ativa nem pagamento e persistencia remotos."
+  },
+  "next_steps": [
+    "Aguardar autorizacao do usuario para o cadastro do dispositivo Pix, ja solicitada pelo coordenador; seguir o fluxo visivel de seguranca sem contornar verificacoes.",
+    "Depois da autorizacao, reconsultar Minhas chaves; nao ha chave cadastrada segundo o estado observado. Coordenar eventual cadastro de uma unica chave EVP e verificar ativacao antes da emissao.",
+    "Com lease Xano e precondicoes confirmadas pelo coordenador, escolher fixture isolada com estoque conhecido e criar uma unica tentativa PIX; contato de notificacao somente proprio ou autorizado.",
+    "Seguir fluxo Sandbox oficial compativel: registrar checkout e pagamento reais; se houver necessidade de outra conta pagadora ou interacao manual, solicitar essa dependencia antes de agir.",
+    "Aguardar e ler evento CHECKOUT_PAID autentico, correlacionar pedido/pagamento/venda/itens e valor em centavos; comprovar reserva consumida sem segunda baixa.",
+    "Reconsultar pedido e repetir notificacao somente de forma autorizada para provar ausencia de duplicacao; sanitizar IDs e estados, sem segredos."
+  ],
+  "shared_checklist_changed": false,
+  "coordinator_recheck_2026_11_27": {
+    "page": "https://sandbox.asaas.com/pixAddressKey/index",
+    "device_heading": "Dispositivo Pix nao cadastrado",
+    "keys_heading": "Voce ainda nao possui chaves cadastradas",
+    "register_key_disabled": true,
+    "recaptcha_connection_error_observed": true,
+    "writes": 0,
+    "scope": "Current browser UI only; no inference about all provider APIs."
+  }
+}

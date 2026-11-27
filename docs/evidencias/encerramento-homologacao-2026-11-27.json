@@ -1,0 +1,90 @@
+{
+  "verified_at_utc": "2026-11-27T13:59:16.716155+00:00",
+  "status": "technical_round_complete_with_reduced_scope",
+  "scope_change_requested_by_user": true,
+  "financial_homologation_complete": false,
+  "production_released": false,
+  "checklists": [
+    {
+      "file": "openspec/changes/archive/2026-11-27-asaas-checkout-homologacao/tasks.md",
+      "completed": 12,
+      "open": 0
+    },
+    {
+      "file": "openspec/changes/archive/2026-11-27-droga-nonimo-inventory-sales/tasks.md",
+      "completed": 29,
+      "open": 0
+    }
+  ],
+  "transferred_criteria": [
+    "A01",
+    "A02",
+    "A03",
+    "A04",
+    "A05",
+    "A06",
+    "A07",
+    "A08",
+    "A09",
+    "A10",
+    "A11",
+    "I01",
+    "I02",
+    "I03"
+  ],
+  "deferred_record": "pendencias-pos-homologacao-2026-11-27.md",
+  "new_remote_acceptance": {
+    "scope": "image_url persistence only, not image rendering or checkout completion",
+    "evidence": "agentes-checkout-2026-11-26/task-13-imagens.json",
+    "product_id": 25,
+    "fixture_removed": true,
+    "business_integrity": true,
+    "before": {
+      "vendas": {
+        "count": 3,
+        "sha256": "b9018055a8294e6d68ac0a949abb1c12a50cbf983caf464c820bbd9befae9613"
+      },
+      "itens": {
+        "count": 3,
+        "sha256": "485b241687068331ed862d50dd49da060245f6a31d7eb9e025d5fc3d330df429"
+      },
+      "produtos": {
+        "count": 14,
+        "sha256": "8923dd4432436a07a308e8c10d36ce4a8fc38a389f86d84998e94b426142da3c"
+      },
+      "pedidos": {
+        "count": 44,
+        "sha256": "724da647faf8d5afab2d9baa229f024ffea8f9aa45dcde9ca1e1b47a132e53c0"
+      }
+    },
+    "after": {
+      "vendas": {
+        "count": 3,
+        "sha256": "b9018055a8294e6d68ac0a949abb1c12a50cbf983caf464c820bbd9befae9613"
+      },
+      "itens": {
+        "count": 3,
+        "sha256": "485b241687068331ed862d50dd49da060245f6a31d7eb9e025d5fc3d330df429"
+      },
+      "produtos": {
+        "count": 14,
+        "sha256": "8923dd4432436a07a308e8c10d36ce4a8fc38a389f86d84998e94b426142da3c"
+      },
+      "pedidos": {
+        "count": 44,
+        "sha256": "724da647faf8d5afab2d9baa229f024ffea8f9aa45dcde9ca1e1b47a132e53c0"
+      }
+    },
+    "temporary_auth_function_removed": true,
+    "payment_or_refund_operations": 0
+  },
+  "documentation_local_links_valid": true,
+  "prior_code_verification": {
+    "python_passed": 113,
+    "javascript_passed": 98,
+    "reflex_compile_dry": "passed",
+    "rerun_for_documentation_only_change": false
+  },
+  "git_commit_created": false,
+  "git_push_executed": false
+}

@@ -1,0 +1,147 @@
+{
+  "task": "Revisar evidências de todos os itens e liberar Produção somente após aprovação da homologação",
+  "audit_date": "2026-11-26",
+  "scope": "Auditoria local de documentação e evidências versionadas; nenhuma rede, alteração financeira, build ou habilitação de Produção",
+  "status": "blocked",
+  "production_enabled": false,
+  "production_approval_observed": false,
+  "source_root": "../../..",
+  "sources": {
+    "tasks": "openspec/changes/archive/2026-11-27-asaas-checkout-homologacao/tasks.md",
+    "design": "openspec/changes/archive/2026-11-27-asaas-checkout-homologacao/design.md",
+    "payment_spec": "openspec/changes/archive/2026-11-27-asaas-checkout-homologacao/specs/payments/spec.md",
+    "operations": "docs/operacao-pagamentos.md",
+    "history_15": "docs/homologacao-asaas-2026-11-15.md",
+    "history_16": "docs/homologacao-asaas-2026-11-16.md",
+    "reconciliation": "docs/evidencias/conciliacao-asaas-2026-11-16.json",
+    "access": "docs/evidencias/medicamentos-acesso-2026-11-26.json",
+    "sessions": "docs/evidencias/sessoes-2026-11-26/verificacao.json"
+  },
+  "evidence_envelope_required": [
+    "Data/hora, ambiente explicitamente Sandbox e executor autorizado",
+    "IDs de produto/quantidade, pedido e chave idempotente, cobrança/checkout e referência externa",
+    "Saldo inicial/final, reserva antes/depois, venda e itens antes/depois",
+    "ID e tipo do evento recebido por webhook autenticado, processamento e resultado final",
+    "Método efetivo e valor em centavos confirmados pelo provedor",
+    "Fonte sanitizada verificável, resultado esperado/observado e limitações",
+    "Nenhuma API key, token, senha, dado de cartão ou documento pessoal integral no artefato"
+  ],
+  "gates": [
+    {
+      "id": "01-pix",
+      "task": "Configurar/verificar chave Pix Sandbox e concluir PIX com evento, venda, itens e estoque",
+      "sources": ["tasks", "history_15", "history_16", "design"],
+      "status": "missing_financial_evidence",
+      "observed": "Pedidos37/43 falharam na emissão; cadastro de chave foi solicitado, mas sessão expirou sem comprovar ativação ou pagamento.",
+      "required": ["Consultar estado da chave existente antes de repetir cadastro", "Pagamento PIX Sandbox concluído", "Webhook autenticado, uma venda, itens corretos e consumo único da reserva", "Nenhuma segunda baixa com evento repetido"],
+      "dependencies": ["Sessão Asaas autorizada", "Chave Pix Sandbox ativa"]
+    },
+    {
+      "id": "02-credito-hospedado",
+      "task": "Concluir cartão pelo checkout hospedado com evento, venda, itens e estoque",
+      "sources": ["tasks", "history_15", "history_16"],
+      "status": "missing_hosted_payment_evidence",
+      "observed": "Pedido40 foi confirmado por API;39 foi cancelado;42 teve telefone fictício recusado. Nenhum desses encerra o checkout hospedado.",
+      "required": ["Concluir formulário hospedado com dados fictícios autorizados e verificações do provedor", "Provedor confirma CREDIT_CARD e centavos corretos", "Webhook gera uma venda e itens e consome reserva sem nova baixa", "Confirmar apresentação do resultado no aplicativo"],
+      "dependencies": ["Contato autorizado aceito pelo provedor", "Conclusão humana de verificações quando exigidas"]
+    },
+    {
+      "id": "03-debito-efetivo",
+      "task": "Concluir DEBIT_CARD pela fatura hospedada; crédito via API não satisfaz este item",
+      "sources": ["tasks", "history_16", "operations", "design"],
+      "status": "missing_debit_payment_evidence",
+      "observed": "Consulta de18/11 encontrou pedido41 pago e venda4, porém billingType=CREDIT_CARD; forma_pagamento=debito representa intenção, não o método efetivo.",
+      "required": ["Fatura hospedada concluída em débito", "Provedor/evento comprovam DEBIT_CARD", "Webhook autenticado, valor correto, uma venda, itens e consumo único da reserva", "Não reutilizar confirmação CREDIT_CARD como prova de débito"],
+      "dependencies": ["Disponibilidade de débito Sandbox pelo Asaas", "Conclusão humana de reCAPTCHA/3DS quando exigidos"]
+    },
+    {
+      "id": "04-replay-expiracao",
+      "task": "Reenviar expiração sem segunda liberação da reserva",
+      "sources": ["tasks", "history_16"],
+      "status": "missing_successful_replay",
+      "observed": "Pedido42 expirou via evento31 e produto21 passou4→5; reenvios receberam429 antes de comprovar execução do webhook.",
+      "required": ["Reenvio efetivamente recebido/processado pelo webhook autenticado", "Mesmo evento/pedido deduplicado", "Estoque, reserva, venda e itens permanecem iguais após replay", "HTTP429 não é classificado como execução bem-sucedida"],
+      "dependencies": ["Coordenar limite compartilhado de10 requisições/20s", "Consultar estado antes de repetir uma mutação incerta"]
+    },
+    {
+      "id": "05-recuperacao-financeira",
+      "task": "Comprovar recuperação após encerramento completo do navegador/servidor",
+      "sources": ["tasks", "history_16", "sessions", "design"],
+      "status": "missing_real_order_restart_evidence",
+      "observed": "Há recuperação de nova aba, falha visual de transporte e login após reinício com backend fictício; falta o ciclo financeiro real após reinício completo.",
+      "required": ["Pedido real Sandbox emitido com reserva conhecida", "Encerramento de todo navegador e processo servidor confirmado", "Novo processo/contexto recupera mesmo pedido, chave, URL, método, valor e reserva", "Nenhuma segunda emissão, reserva, venda ou baixa", "Registrar estado remoto antes/depois e confirmação final do pedido"],
+      "dependencies": ["Coordenar build/processos únicos e monitorar memória", "Ambiente Sandbox acessível"]
+    },
+    {
+      "id": "06-estorno-parcial",
+      "task": "Conciliar estorno parcial do pedido40 até estado DONE no provedor",
+      "sources": ["tasks", "history_15", "history_16", "operations"],
+      "status": "pending_provider_confirmation",
+      "observed": "Operação1328b43b-2667-48e7-b7e1-49fce507d181 de200centavos segue PENDING no último registro; zero concluído.",
+      "required": ["Somente consultar a operação existente; não criar outro estorno para substituir pendência", "Associação única ao estorno da cobrança", "Provedor DONE e operação interna done", "Conciliação inclui200centavos somente após DONE", "Venda e estoque físico preservados"],
+      "dependencies": ["Conclusão do processamento pelo provedor", "Evidência de associação inequívoca"]
+    },
+    {
+      "id": "07-estorno-total-acumulado",
+      "task": "Homologar estorno total e conciliação acumulada, sem reposição automática de estoque",
+      "sources": ["tasks", "history_15", "operations"],
+      "status": "missing_real_total_refund_evidence",
+      "observed": "Há contratos e testes locais; não há estorno total real concluído documentado.",
+      "required": ["Cobrança exclusiva e paga, sem operação pendente/incerta", "Estorno autorizado e auditado por chave idempotente", "Operações DONE somadas em centavos sem ultrapassar pagamento", "PENDING/CANCELLED não somados como concluídos", "Repetição não gera nova operação financeira", "Venda e estoque permanecem preservados"],
+      "dependencies": ["Cobrança Sandbox apropriada", "Gate06 se reutilizar cobrança do pedido40"]
+    },
+    {
+      "id": "08-disputa",
+      "task": "Homologar disputa e fluxo de contestação autorizado pelo Asaas",
+      "sources": ["tasks", "history_16", "operations", "design"],
+      "status": "external_authorization_required",
+      "observed": "Comparador trata objeto chargeback e foi publicado, mas nenhuma disputa real homologada; suporte não foi contatado.",
+      "required": ["Liberação do procedimento Sandbox pelo Asaas em cobrança exclusiva sem estorno pendente", "Autorização específica para enviar suporte/contestação/documentos", "Registrar estados e eventos de disputa e resultado", "Conciliação sinaliza revisão mesmo quando pagamento ainda CONFIRMED", "Venda e estoque não são revertidos automaticamente"],
+      "dependencies": ["Asaas habilitar simulação", "Responsável autorizar envio de mensagens e documentos; autorização não inferida da delegação"]
+    },
+    {
+      "id": "09-provisionamento-acesso",
+      "task": "Restringir provisionamento de operadores no Xano e homologar recusa de conta não aprovada antes de exposição pública",
+      "sources": ["tasks", "access", "history_16"],
+      "status": "partially_proven",
+      "observed": "Restrição publicada; conta não aprovada recebe403 em produtos/funcionários e anônimo401. Matriz completa continua ausente.",
+      "required": ["Cadastro público não concede função operacional", "Conta pendente/inativa recusada em todos endpoints operacionais e financeiros", "Operador ativo acessa somente rotas autorizadas", "Token antigo perde privilégio após suspensão/rebaixamento", "Recuperação de senha não aprova função", "Último administrador protegido, inclusive concorrência", "Matriz HTTP registra ator, rota, esperado/observado sem token"],
+      "dependencies": ["Fixtures autorizadas e limpeza segura", "Coordenar alterações de usuários para não perder administrador"]
+    },
+    {
+      "id": "10-infraestrutura-producao",
+      "task": "Configurar HTTPS estável, credenciais e webhook exclusivos de Produção",
+      "sources": ["tasks", "operations", "design"],
+      "status": "not_proven",
+      "observed": "Documentação mantém implementação Sandbox e Produção bloqueada; nenhum domínio HTTPS permanente ou segregação produtiva comprovado.",
+      "required": ["URL HTTPS permanente com certificado válido e operação estável", "Credenciais e segredo webhook exclusivos de Produção armazenados fora do Git", "Sandbox não substituído nem apontado inadvertidamente para cobrança real", "Endpoint verifica autenticação, ambiente, associação e valor do evento", "Monitoramento e procedimento de incidente/rollback revisados", "Validação produtiva apenas após aprovação explícita do responsável"],
+      "dependencies": ["Domínio/hosting/conta autorizados", "Responsável fornecer/configurar segredos por canal apropriado", "Nenhuma cobrança real implícita nesta auditoria"]
+    },
+    {
+      "id": "11-liberacao-final",
+      "task": "Revisar evidências de todos os itens e liberar Produção somente após aprovação da homologação",
+      "sources": ["tasks", "design", "payment_spec", "operations", "reconciliation"],
+      "status": "blocked",
+      "observed": "Gates01–10 não concluídos e nenhuma aprovação final observada; não foi alterada configuração de Produção.",
+      "required": ["Todos gates anteriores concluídos com evidência individual revisada", "Revalidar invariantes históricas afetadas por alterações posteriores", "Relatório paginado recente completo; manual_review/unavailable com decisão registrada do responsável", "Resolver divergências documentais e vincular evidências às tarefas", "Registrar revisão final com responsável, horário, escopo/ambiente e aprovação expressa", "Somente depois executar plano produtivo aprovado, preservando possibilidade de bloquear novas cobranças e conciliar existentes"],
+      "dependencies": ["Gates01–10", "Aceite do responsável pela homologação financeira"]
+    }
+  ],
+  "historical_invariants_to_preserve": [
+    {"case": "Mesma chave de checkout", "evidence": "history_15", "observed": "Pedido27 sem segunda reserva", "recheck_if": "Criação/idempotência/reserva alteradas"},
+    {"case": "Evento pago repetido", "evidence": "history_15", "observed": "Evento23 do pedido40 reenviado simultaneamente; uma venda/item e nenhuma nova baixa", "recheck_if": "Webhook/transação alterados"},
+    {"case": "Rollback", "evidence": "history_15", "observed": "Sonda em rascunho após quatro gravações; escopo limitado à sonda", "recheck_if": "Transação de venda/reserva alterada"},
+    {"case": "Concorrência operadores", "evidence": "history_16", "observed": "Produto22, operadores50/51, pedido44; uma reserva e cancelamento restituiu saldo1", "recheck_if": "Lock/estoque/criação alterados"},
+    {"case": "Expiração real", "evidence": "history_16", "observed": "Pedido42 evento31, saldo produto21 de4→5", "recheck_if": "Expiração/liberação de reserva alteradas"},
+    {"case": "Transporte visual", "evidence": "history_16", "observed": "Pedido45 recuperado após erro WebSocket, sem duplicação; não é reinício completo", "recheck_if": "Recuperação de sessão/pedido alterada"}
+  ],
+  "historical_divergences": [
+    {"issue": "Relatório administrativo complete=true não equivale a todos pedidos conciliados", "evidence": "reconciliation", "observed": "43 pedidos/3 páginas;4 matched e39 manual_review (38 associação não única;1 estorno pendente)", "required_action": "Registrar decisão financeira por divergência e preservar relatório original"},
+    {"issue": "Foto histórica não reconciliada entre18/11 e26/11", "evidence": ["history_16", "access"], "observed": "Consulta18/11 relata venda4/pedido41 pago; hashes26/11 registram3 vendas/3 itens e44 pedidos. Isso não prova perda ou fraude, pois não há demonstração de mesmo snapshot/escopo nem conciliação dessa diferença.", "required_action": "Conferir ambiente, branch/dados e timestamps por leitura e documentar explicação antes do aceite"},
+    {"issue": "Matriz operacional desatualizada", "evidence": ["operations", "history_16"], "observed": "Tabela operacional ainda chama expiração, dois operadores e falha visual de pendentes, embora relatório16/11 tenha evidências parciais específicas.", "required_action": "Atualizar estado atual com links sem reescrever histórico nem generalizar escopo"},
+    {"issue": "Testes locais e de login não são homologação financeira", "evidence": ["tasks", "sessions"], "observed": "89 testes Python/61JS e reinício de login com backend fictício não provam pagamento, estorno, disputa ou recuperação de pedido real.", "required_action": "Manter validação local separada das evidências remotas"},
+    {"issue": "Arquivamento anterior não significa aprovação de Produção", "evidence": "history_15", "observed": "Histórico declara homologação parcial e bloqueio produtivo expressamente.", "required_action": "Exigir aceite final novo e explícito"}
+  ],
+  "completion_rule": "Este artefato prepara critérios; não conclui a tarefa11. Não marcar conclusão nem liberar Produção antes de evidências suficientes, revisão e aprovação explícita real.",
+  "audit_limitations": ["Sem consulta remota nesta rodada", "Nenhuma evidência criada após leitura inicial foi incorporada; raiz deve reconciliar entregas dos demais agentes", "Referências são caminhos relativos à raiz do repositório; não contêm credenciais"]
+}

@@ -1,0 +1,73 @@
+{
+  "task": "Concluir cartao pelo checkout hospedado com evento, venda, itens e estoque",
+  "date": "2026-11-26",
+  "status": "prepared_waiting_hosted_execution",
+  "homologated": false,
+  "scope": "Documentacao oficial atual e execucao local do JavaScript real do endpoint; nenhuma chamada autenticada, cobranca ou navegacao na sessao compartilhada nesta etapa.",
+  "requirements_reviewed": [
+    "openspec/changes/archive/2026-11-27-asaas-checkout-homologacao/tasks.md",
+    "docs/integracao-asaas.md",
+    "docs/homologacao-asaas-2026-11-16.md",
+    "xano/api/checkout_post.xs",
+    "xano/api/asaas_webhook_post.xs",
+    "xano/logic/checkout_event.js"
+  ],
+  "official_sources": [
+    {
+      "url": "https://docs.asaas.com/reference/criar-novo-checkout",
+      "finding": "Checkout hospedado aceita CREDIT_CARD e DETACHED; criacao retorna ID, sem confirmar pagamento."
+    },
+    {
+      "url": "https://docs.asaas.com/docs/eventos-para-checkout",
+      "finding": "Confirmacao depende de CHECKOUT_PAID autenticado; callback apenas navega; evento tem ID para idempotencia."
+    },
+    {
+      "url": "https://docs.asaas.com/docs/faq-sandbox",
+      "finding": "Usar cartoes e titular ficticios; contatos de teste devem ser proprios ou autorizados porque podem receber notificacoes."
+    },
+    {
+      "url": "https://docs.asaas.com/docs/testando-pagamento-com-cart%C3%A3o-de-cr%C3%A9dito",
+      "finding": "Guia fornece cartoes ficticios para aprovar e recusar no Sandbox; nunca usar cartao real."
+    }
+  ],
+  "historical_observation": {
+    "order_id": 42,
+    "total_centavos": 860,
+    "status": "expired",
+    "hosted_failure": "Telefone ficticio recusado como celular invalido antes do pagamento",
+    "can_reuse": false,
+    "reason": "Pedido expirado teve reserva liberada; nao reabrir ou confirmar por callback. Pedido 41 pago por fatura nao substitui este checkout hospedado."
+  },
+  "local_verification": {
+    "command": "node --test tests/test_hosted_credit.cjs tests/test_xano_logic.cjs",
+    "passed": 13,
+    "failed": 0,
+    "new_tests": 3,
+    "covered": [
+      "Trecho real do endpoint usa CREDIT_CARD/DETACHED e valor cotado em centavos",
+      "Dados privados do cliente e cartao nao sao enviados pelo fluxo do app",
+      "Criacao bem sucedida permanece pending e fornece link Sandbox",
+      "Rejeicao explicita fica failed, timeout/5xx/JSON invalido/ID invalido ficam uncertain",
+      "Criacao incerta nao tem retry nem vazamento da resposta privada do provedor",
+      "Normalizacao existente autentica evento e confere ID/valor em centavos"
+    ],
+    "limitation": "Transporte simulado nao comprova pagamento real ou estoque remoto; mantem tarefa aberta."
+  },
+  "execution_requirements": [
+    "Lease exclusivo root para navegador Asaas e chamadas Xano; usuario ja autenticou a conta Sandbox.",
+    "Contato de teste proprio ou autorizado preenchido pelo usuario na pagina hospedada; nenhuma mensagem externa automatica autorizada nesta etapa.",
+    "Usuario conclui eventual reCAPTCHA/3DS diretamente; nao contornar verificacoes.",
+    "Nova fixture comercial inequivocamente identificada, com registro anterior de estoque e contagens de vendas/itens; nao alterar pedidos historicos.",
+    "Criar uma tentativa credito pelo app/Xano e abrir exclusivamente o link hospedado retornado; usar cartao ficticio oficial com validade futura."
+  ],
+  "acceptance_after_execution": [
+    "Provedor comprova CREDIT_CARD, ID unico, referencia correta e total exato.",
+    "CHECKOUT_PAID real autenticado e processado aparece associado ao mesmo checkout.",
+    "Pedido fica paid com venda_id; uma unica venda e itens correspondem a cotacao persistida.",
+    "Estoque cai apenas na reserva e nao sofre nova baixa na confirmacao; reserva e consumida.",
+    "Tela recupera confirmacao e limpa carrinho somente apos venda valida.",
+    "Se resposta incerta ou falha, consultar mesma chave/ID antes de nova acao; nao repetir criacao ou pagamento."
+  ],
+  "code_changes": ["tests/test_hosted_credit.cjs"],
+  "shared_checklist_changed": false
+}

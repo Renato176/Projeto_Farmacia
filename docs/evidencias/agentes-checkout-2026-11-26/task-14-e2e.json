@@ -1,0 +1,29 @@
+{
+  "task": "inventory-sales: executar testes ponta a ponta com dados de teste para estoque, cadastro de cliente, carrinho e finalizacao",
+  "date": "2026-11-26",
+  "status": "local_integration_passed_remote_e2e_pending",
+  "code": {
+    "money": "Integer cents and half-up 14 percent discount, matching xano/logic/quote.js without changing backend rules",
+    "price_validation": "Reject NaN, Infinity, negative, exponent and more than two decimal places before HTTP; expose readable form error",
+    "files": ["farmacia/money.py", "farmacia/farmacia.py", "tests/test_money.py", "tests/test_sales_state.py"]
+  },
+  "local": {
+    "transport": "AsyncMock/local in-memory HTTP responses; no actual Xano requests",
+    "python_tests_passed": 7,
+    "backend_quote_comparisons_passed": 1000,
+    "commands": [".venv/Scripts/python.exe -m unittest discover -s tests -p test_money.py", ".venv/Scripts/python.exe -m unittest discover -s tests -p test_sales_state.py"],
+    "scenarios": [
+      "0.75 with registered customer gives 0.11 discount and 0.64 total",
+      "1000 cent-value inputs, quantity 3, compared against actual JS quote source",
+      "Invalid price blocks product save before HTTP",
+      "Create stock product, reload, add cart up to stock limit, register customer, submit checkout",
+      "Pending checkout preserves and locks cart; validated paid checkout with persisted sale ID clears cart and reloads sales",
+      "409 stock conflict preserves cart and displays error"
+    ],
+    "browser_run": false,
+    "build_run": false
+  },
+  "remote": {"executed": false, "mutations": 0, "payment_provider_events_verified": false},
+  "remaining": ["Root-controlled browser/build slot", "Authenticated real Xano stock/customer test fixtures and paid checkout webhook, sale, items and stock verification"],
+  "limitations": "These passing state integration tests are not remote end-to-end homologation. Do not mark complete from this evidence alone."
+}

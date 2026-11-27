@@ -2,18 +2,28 @@
 
 import asyncio
 import logging
+import sqlite3
 import unicodedata
 from typing import Any, TypedDict
 from urllib.parse import urlparse
+from uuid import uuid4
 
 import httpx
 import reflex as rx
 
 from farmacia import xano
+from farmacia import payments
+from farmacia import administration
+from farmacia import medicine
+from farmacia import sessions
+from farmacia.money import cart_amounts, price_to_cents
+from farmacia.overview import BUSINESS_TZ, load_summary
+from datetime import datetime
 
 COLOR_BG_DARK = "#0b0f17"
 COLOR_CARD_BG = "rgba(20, 26, 38, 0.92)"
 COLOR_BORDER = "rgba(255, 255, 255, 0.10)"
+COLOR_INPUT_BORDER = "#6b7280"
 COLOR_INPUT_BG = "rgba(255, 255, 255, 0.05)"
 COLOR_TEXT_PRIMARY = "#f5f7fa"
 COLOR_TEXT_SECONDARY = "#9aa3b2"
@@ -76,6 +86,10 @@ class LoginState(rx.State):
     email: str = ""
     _password: str = ""
     _auth_token: str = ""
+    _browser_session_id: str = ""
+    staff_role: str = ""
+    staff_name: str = ""
+    shop_display_name: str = ""
     register_name: str = ""
     register_email: str = ""
     _register_password: str = ""
@@ -83,14 +97,29 @@ class LoginState(rx.State):
     remember_me: bool = True
     error_message: str = ""
     register_error_message: str = ""
+    register_notice: str = ""
     is_loading: bool = False
     is_registering: bool = False
     products: list[dict[str, Any]] = []
     customers: list[dict[str, Any]] = []
     sales: list[dict[str, Any]] = []
+    overview_today: str = "R$ 0,00"
+    overview_week: str = "R$ 0,00"
+    overview_month: str = "R$ 0,00"
+    overview_count: str = "0 vendas realizadas"
+    overview_stock: str = "0"
+    overview_products: str = "0 produtos cadastrados"
+    overview_rows: list[dict[str, str]] = []
+    overview_error: str = ""
+    overview_updated_at: str = ""
+    is_loading_overview: bool = False
     cart: list[dict[str, Any]] = []
     product_search: str = ""
     product_category_search: str = ""
+    medicine_type_filter: str = "Todos os tipos"
+    medicine_storage_filter: str = "Toda conservação"
+    medicine_control_filter: str = "Todas as listas"
+    medicine_prescription_filter: str = "Todas as receitas"
     selected_product_category_id: str = ""
     product_form_category_id: str = ""
     category_search_query: str = ""
@@ -114,6 +143,12 @@ class LoginState(rx.State):
     product_barcode: str = ""
     product_price: str = ""
     product_stock: str = ""
+    product_medicine_type: str = "Tipo a conferir"
+    product_storage: str = "Conservação a conferir"
+    product_control_list: str = "Controle a conferir"
+    product_prescription: str = "Receita a conferir"
+    product_pharmacy_notes: str = ""
+    _product_stock_at_edit: int = 0
     product_image_url: str = ""
     product_image_preview_url: str = ""
     original_product_image_url: str = ""
@@ -130,7 +165,19 @@ class LoginState(rx.State):
     show_cart_panel: bool = False
     selected_customer: str = ""
     customer_status: str = "unregistered"
-    payment_method: str = "pix"
+    payment_method: str = "PIX"
+    checkout_id: int = 0
+    checkout_status: str = ""
+    checkout_url: str = ""
+    checkout_locked: bool = False
+    checkout_total: str = ""
+    checkout_message: str = ""
+    pending_checkouts: list[dict[str, Any]] = []
+    checkout_recovery_ready: bool = False
+    checkout_recovery_error: str = ""
+    is_loading_checkouts: bool = False
+    is_checking_payment: bool = False
+    _checkout_key: str = ""
     show_customer_form: bool = False
     is_saving_customer: bool = False
     customer_form_error: str = ""
@@ -176,13 +223,28 @@ class LoginState(rx.State):
     @rx.event
     def clear_register_message(self):
         self.register_error_message = ""
+        self.register_notice = ""
         self.is_registering = False
 
     @rx.event
     async def handle_login(self):
         self.is_loading = True
         self.error_message = ""
+        try:
+            sessions.store().revoke(self._browser_session_id or sessions.cookie_id(self.router.headers.cookie))
+        except (sqlite3.Error, OSError):
+            self._auth_token = ''
+            self._browser_session_id = ''
+            self.staff_role = self.staff_name = self.shop_display_name = ''
+            self.is_loading = False
+            self._password = ''
+            self.error_message = 'Não foi possível abrir uma sessão segura. Tente novamente.'
+            return
+        self._browser_session_id = ''
+        self._auth_token = ''
+        self.staff_role = self.staff_name = self.shop_display_name = ''
 
+        self._reset_checkout_recovery()
         if not self.email.strip() or not self._password:
             self.error_message = "Por favor, preencha seu e-mail e sua senha."
             self.is_loading = False
@@ -208,8 +270,17 @@ class LoginState(rx.State):
                     )
                     return
 
+                identity = await administration.identity(token)
+                if identity['status_funcionario'] != 'ativo':
+                    self.error_message = 'Seu acesso aguarda aprovação do administrador ou foi inativado.'
+                    self._auth_token = ''
+                    return
+                self.staff_role, self.staff_name = identity['perfil'], identity['name']
+                self.shop_display_name = identity.get('loja_nome', '')
+                self._browser_session_id, ticket = sessions.store().issue(token, self.remember_me)
                 self._auth_token = token
-                return rx.redirect("/splash")
+                return rx.call_script(sessions.browser_request('/auth/session/exchange', ticket),
+                                      callback=LoginState.session_ready)
 
             response_data = xano.response_data(response)
             fallback = (
@@ -221,18 +292,72 @@ class LoginState(rx.State):
                 response_data,
                 fallback,
             )
+        except administration.AdministrationError as error:
+            self._auth_token = ''
+            self.error_message = str(error)
         except httpx.RequestError:
             logger.warning("A requisicao de login para o Xano falhou.")
             self.error_message = (
                 "Não foi possível alcançar o servidor de autenticação."
             )
+        except (sqlite3.Error, OSError):
+            self._auth_token = ''
+            self.staff_role = self.staff_name = self.shop_display_name = ''
+            self.error_message = 'Não foi possível abrir uma sessão segura. Tente novamente.'
         finally:
             self.is_loading = False
+            self._password = ''
+
+    @rx.event
+    def session_ready(self, success: bool):
+        try:
+            if success is True and sessions.store().token(self._browser_session_id):
+                return rx.redirect('/splash')
+            sessions.store().revoke(self._browser_session_id)
+        except (sqlite3.Error, OSError):
+            pass
+        self._browser_session_id = self._auth_token = ''
+        self._reset_checkout_recovery()
+        self.staff_role = self.staff_name = self.shop_display_name = ''
+        self.error_message = 'Não foi possível proteger a sessão no navegador. Confira a conexão e tente novamente.'
+
+    def _restore_browser_session(self):
+        try:
+            if not self._auth_token:
+                self._reset_checkout_recovery()
+                sid = sessions.cookie_id(self.router.headers.cookie)
+                self._auth_token = sessions.store().token(sid)
+                self._browser_session_id = sid if self._auth_token else ''
+            elif self._browser_session_id and not sessions.store().token(self._browser_session_id):
+                self._auth_token = ''
+                self._browser_session_id = ''
+                self._reset_checkout_recovery()
+                self.staff_role = self.staff_name = self.shop_display_name = ''
+        except (sqlite3.Error, OSError):
+            self._auth_token = ''
+            self._browser_session_id = ''
+            self._reset_checkout_recovery()
+            self.staff_role = self.staff_name = self.shop_display_name = ''
+            self.error_message = 'A sessão está indisponível. Tente entrar novamente.'
+
+    @rx.event
+    async def open_login(self):
+        self.clear_login_message()
+        self._restore_browser_session()
+        if self._auth_token:
+            await self.require_login()
+            if self._auth_token:
+                return rx.redirect('/dashboard')
+
+    @rx.event
+    def finish_logout(self, _success: bool):
+        return rx.redirect('/')
 
     @rx.event
     async def handle_register(self):
         self.is_registering = True
         self.register_error_message = ""
+        self.register_notice = ""
 
         name = self.register_name.strip()
         email = self.register_email.strip()
@@ -259,18 +384,9 @@ class LoginState(rx.State):
                 )
                 return
 
-            token = xano.auth_token(response_data)
-            if not token:
-                self.register_error_message = xano.response_message(
-                    response_data,
-                    "A conta foi criada, mas o Xano não retornou um token de acesso.",
-                )
-                return
-
-            self._auth_token = token
-            self.email = email
+            self._auth_token = ''
             self._register_password = ""
-            return rx.redirect("/splash")
+            self.register_notice = 'Conta criada. Aguarde a aprovação do administrador antes de acessar o sistema.'
         except httpx.RequestError:
             logger.warning("A requisicao de cadastro para o Xano falhou.")
             self.register_error_message = (
@@ -280,12 +396,46 @@ class LoginState(rx.State):
             self.is_registering = False
 
     @rx.event
-    def require_login(self):
+    async def require_login(self):
+        self._restore_browser_session()
         if not self._auth_token:
             return rx.redirect("/")
+        try:
+            identity = await administration.identity(self._auth_token)
+            if identity['status_funcionario'] != 'ativo':
+                raise administration.AdministrationError('Seu acesso aguarda aprovação ou foi inativado.', 403)
+            self.staff_role, self.staff_name = identity['perfil'], identity['name']
+            self.shop_display_name = identity.get('loja_nome', '')
+        except (administration.AdministrationError, httpx.RequestError):
+            try:
+                sessions.store().revoke(self._browser_session_id)
+            except (sqlite3.Error, OSError):
+                logger.warning('Nao foi possivel revogar a sessao indisponivel ao confirmar o acesso.')
+            self._browser_session_id = ''
+            self._auth_token = ''
+            self._reset_checkout_recovery()
+            self.staff_role = self.staff_name = self.shop_display_name = ''
+            self.error_message = 'Não foi possível confirmar seu acesso. Entre novamente.'
+            from farmacia.admin_state import AdministrationState
+            return [AdministrationState.clear_session, rx.redirect('/')]
 
     @rx.event
     def logout(self):
+        try:
+            sessions.store().revoke(self._browser_session_id or sessions.cookie_id(self.router.headers.cookie))
+        except (sqlite3.Error, OSError):
+            return rx.toast.error('Não foi possível encerrar a sessão. Tente novamente.')
+        self._browser_session_id = ''
+        self.staff_role = self.staff_name = self.shop_display_name = ''
+        self.checkout_id = 0
+        self.checkout_status = ""
+        self.checkout_url = ""
+        self.checkout_locked = False
+        self.checkout_total = ""
+        self.checkout_message = ""
+        self.pending_checkouts = []
+        self._reset_checkout_recovery()
+        self._checkout_key = ""
         self._auth_token = ""
         self.email = ""
         self._password = ""
@@ -294,6 +444,16 @@ class LoginState(rx.State):
         self.categories = []
         self.customers = []
         self.sales = []
+        self.overview_rows = []
+        self.overview_today = "R$ 0,00"
+        self.overview_week = "R$ 0,00"
+        self.overview_month = "R$ 0,00"
+        self.overview_count = "0 vendas realizadas"
+        self.overview_stock = "0"
+        self.overview_products = "0 produtos cadastrados"
+        self.overview_error = ""
+        self.overview_updated_at = ""
+        self.is_loading_overview = False
         self.cart = []
         self.product_search = ""
         self.product_category_search = ""
@@ -309,7 +469,9 @@ class LoginState(rx.State):
         self.customer_notice = ""
         self.customer_form_error = ""
         self.show_customer_form = False
-        return rx.redirect("/")
+        from farmacia.admin_state import AdministrationState
+        return [AdministrationState.clear_session,
+                rx.call_script(sessions.browser_request('/auth/session/logout'), callback=LoginState.finish_logout)]
 
     def _category_label(self, category: CategoryRecord) -> str:
         parent_id = category["categoria_pai_id"]
@@ -467,6 +629,13 @@ class LoginState(rx.State):
         for product in self.products:
             if not _product_matches_search(product, self.product_search):
                 continue
+            if not medicine.matches(product, {
+                'tipo_medicamento': self.medicine_type_filter,
+                'armazenamento': self.medicine_storage_filter,
+                'lista_controle': self.medicine_control_filter,
+                'tipo_receita': self.medicine_prescription_filter,
+            }):
+                continue
             if selected_category_id and _reference_id(
                 product.get("categoria_id")
             ) not in category_ids:
@@ -495,10 +664,7 @@ class LoginState(rx.State):
 
     @rx.var
     def cart_total(self) -> float:
-        return sum(
-            float(item["preco"]) * int(item["quantidade"])
-            for item in self.cart
-        )
+        return cart_amounts(self.cart, False)[0] / 100
 
     @rx.var
     def cart_item_count(self) -> int:
@@ -543,23 +709,11 @@ class LoginState(rx.State):
 
     @rx.var
     def cart_discount(self) -> float:
-        subtotal = sum(
-            float(item["preco"]) * int(item["quantidade"])
-            for item in self.cart
-        )
-        return (
-            round(subtotal * CUSTOMER_DISCOUNT_RATE / 100, 2)
-            if self._is_selected_customer_registered()
-            else 0.0
-        )
+        return cart_amounts(self.cart, self._is_selected_customer_registered())[1] / 100
 
     @rx.var
     def cart_final_total(self) -> float:
-        subtotal = sum(
-            float(item["preco"]) * int(item["quantidade"])
-            for item in self.cart
-        )
-        return round(subtotal - self.cart_discount, 2)
+        return cart_amounts(self.cart, self._is_selected_customer_registered())[2] / 100
 
     @staticmethod
     def _format_currency(value: float) -> str:
@@ -977,6 +1131,7 @@ class LoginState(rx.State):
             normalized_products.append(
                 {
                     **product,
+                    **medicine.details(product),
                     "imagem_url": str(product.get("imagem_url") or ""),
                     "preco_formatado": formatted_price,
                     "categoria_id": _reference_id(product.get("categoria_id")),
@@ -1089,9 +1244,46 @@ class LoginState(rx.State):
         self.show_product_form = True
 
     @rx.event
+    def change_medicine_filter(self, field: str, value: str):
+        attributes = {'tipo_medicamento': 'medicine_type_filter', 'armazenamento': 'medicine_storage_filter',
+                      'lista_controle': 'medicine_control_filter', 'tipo_receita': 'medicine_prescription_filter'}
+        if field in attributes:
+            allowed = [medicine.CATALOG[field]['filter'], *medicine.CATALOG[field]['values'].values()]
+            if field == 'lista_controle':
+                allowed.append('Todos os controlados')
+            if value in allowed:
+                setattr(self, attributes[field], value)
+
+    @rx.event
+    def clear_medicine_filters(self):
+        self.medicine_type_filter = 'Todos os tipos'
+        self.medicine_storage_filter = 'Toda conservação'
+        self.medicine_control_filter = 'Todas as listas'
+        self.medicine_prescription_filter = 'Todas as receitas'
+
+    @rx.event
+    def change_product_classification(self, field: str, value: str):
+        attributes = {'tipo_medicamento': 'product_medicine_type', 'armazenamento': 'product_storage',
+                      'lista_controle': 'product_control_list', 'tipo_receita': 'product_prescription'}
+        if field in attributes and medicine.code_for(field, value):
+            setattr(self, attributes[field], value)
+
+    @rx.event
+    def set_product_pharmacy_notes(self, value: str):
+        self.product_pharmacy_notes = value[:500]
+
+    def _reset_product_classification(self):
+        self.product_medicine_type = 'Tipo a conferir'
+        self.product_storage = 'Conservação a conferir'
+        self.product_control_list = 'Controle a conferir'
+        self.product_prescription = 'Receita a conferir'
+        self.product_pharmacy_notes = ''
+
+    @rx.event
     def set_product_form_open(self, is_open: bool):
         self.show_product_form = is_open
         if not is_open:
+            self._reset_product_classification()
             self.editing_product_id = 0
             self.product_form_category_id = ""
             self.product_name = ""
@@ -1114,11 +1306,18 @@ class LoginState(rx.State):
         category_id: str = "",
     ):
         self.editing_product_id = product_id
+        product = next((record for record in self.products if record.get('id') == product_id), {})
+        self.product_medicine_type = medicine.label_for('tipo_medicamento', product.get('tipo_medicamento'))
+        self.product_storage = medicine.label_for('armazenamento', product.get('armazenamento'))
+        self.product_control_list = medicine.label_for('lista_controle', product.get('lista_controle'))
+        self.product_prescription = medicine.label_for('tipo_receita', product.get('tipo_receita'))
+        self.product_pharmacy_notes = str(product.get(medicine.NOTES) or '')
         self.product_form_category_id = str(_reference_id(category_id) or "")
         self.product_name = name
         self.product_barcode = barcode
         self.product_price = str(price)
         self.product_stock = str(stock)
+        self._product_stock_at_edit = stock
         self.product_image_url = image_url
         parsed_image_url = urlparse(image_url.strip())
         self.product_image_preview_url = (
@@ -1134,6 +1333,7 @@ class LoginState(rx.State):
 
     @rx.event
     def cancel_product_edit(self):
+        self._reset_product_classification()
         self.editing_product_id = 0
         self.product_form_category_id = ""
         self.product_name = ""
@@ -1167,7 +1367,11 @@ class LoginState(rx.State):
                 return
 
         try:
-            price = float(self.product_price.replace(",", "."))
+            price = price_to_cents(self.product_price) / 100
+        except ValueError as error:
+            self.stock_error = str(error)
+            return
+        try:
             stock = int(self.product_stock)
         except ValueError:
             self.stock_error = "Preço e quantidade devem ser números válidos."
@@ -1176,7 +1380,20 @@ class LoginState(rx.State):
             self.stock_error = "Preço e quantidade não podem ser negativos."
             return
 
+        try:
+            classification = medicine.validate({
+                'tipo_medicamento': medicine.code_for('tipo_medicamento', self.product_medicine_type),
+                'armazenamento': medicine.code_for('armazenamento', self.product_storage),
+                'lista_controle': medicine.code_for('lista_controle', self.product_control_list),
+                'tipo_receita': medicine.code_for('tipo_receita', self.product_prescription),
+                medicine.NOTES: self.product_pharmacy_notes,
+            })
+        except ValueError as error:
+            self.stock_error = str(error)
+            return
+
         payload: dict[str, Any] = {
+            **classification,
             "nome": name,
             "codigo_barras": barcode,
             "preco": price,
@@ -1186,6 +1403,8 @@ class LoginState(rx.State):
         if image_url or self.original_product_image_url:
             payload["imagem_url"] = image_url
         product_id = self.editing_product_id
+        if product_id:
+            payload["estoque_esperado"] = self._product_stock_at_edit
         image_changed = image_url != self.original_product_image_url
         endpoint = (
             f"/produto/{self.editing_product_id}"
@@ -1230,6 +1449,9 @@ class LoginState(rx.State):
                 ),
                 None,
             )
+            if saved_product is None or any(saved_product.get(field) != value for field, value in classification.items()):
+                self.stock_error = 'O produto foi salvo, mas a classificação farmacêutica não foi confirmada. Atualize a lista e confira os dados antes de salvar novamente.'
+                return
             if image_changed and (
                 saved_product is None
                 or saved_product.get("imagem_url", "") != image_url
@@ -1246,6 +1468,32 @@ class LoginState(rx.State):
             self.stock_error = "Não foi possível conectar ao Xano para salvar."
         finally:
             self.is_saving_product = False
+
+    @rx.event
+    async def load_dashboard(self):
+        if not self._auth_token:
+            yield rx.redirect("/")
+            return
+        if self.is_loading_overview:
+            return
+        self.is_loading_overview = True
+        self.overview_error = ""
+        yield
+        try:
+            summary, warning = await load_summary(self._auth_token)
+            self.overview_today = summary["today"]
+            self.overview_week = summary["week"]
+            self.overview_month = summary["month"]
+            self.overview_count = summary["count"]
+            self.overview_stock = summary["stock"]
+            self.overview_products = summary["products"]
+            self.overview_rows = [{key: str(value) for key, value in row.items() if key != "sort"} for row in summary["rows"]]
+            self.overview_error = warning
+            self.overview_updated_at = datetime.now(BUSINESS_TZ).strftime("%d/%m/%Y às %H:%M")
+        except (httpx.RequestError, ValueError):
+            self.overview_error = "Não foi possível atualizar a Visão Geral. Tente novamente. Os dados anteriores foram preservados."
+        finally:
+            self.is_loading_overview = False
 
     @rx.event
     async def load_sales(self):
@@ -1306,6 +1554,7 @@ class LoginState(rx.State):
                 "clientes",
             )
             await self._load_categories()
+            await self._load_checkouts()
         except httpx.RequestError:
             logger.warning("A carga da tela de vendas no Xano falhou.")
             self.sales_error = "Não foi possível conectar às APIs de vendas do Xano."
@@ -1317,6 +1566,9 @@ class LoginState(rx.State):
 
     @rx.event
     def add_to_cart(self, product_id: int):
+        if self.checkout_locked:
+            self.sales_error = "Há um pagamento em andamento. Verifique seu status antes de alterar o carrinho."
+            return
         product = next(
             (item for item in self.products if int(item.get("id", 0)) == product_id),
             None,
@@ -1358,6 +1610,8 @@ class LoginState(rx.State):
 
     @rx.event
     def change_cart_quantity(self, product_id: int, delta: int):
+        if self.checkout_locked:
+            return
         for item in self.cart:
             if int(item["produto_id"]) != product_id:
                 continue
@@ -1375,6 +1629,15 @@ class LoginState(rx.State):
 
     @rx.event
     def clear_cart(self):
+        if self.checkout_locked:
+            self.sales_error = "O pedido está vinculado a um pagamento. Verifique o status antes de limpar."
+            return
+        self.checkout_id = 0
+        self.checkout_status = ""
+        self.checkout_url = ""
+        self.checkout_total = ""
+        self.checkout_message = ""
+        self._checkout_key = ""
         self.cart = []
         self.selected_customer = ""
         self.customer_status = "unregistered"
@@ -1389,6 +1652,8 @@ class LoginState(rx.State):
 
     @rx.event
     def set_customer_status(self, value: str):
+        if self.checkout_locked:
+            return
         self.customer_status = value
         if value == "unregistered":
             self.selected_customer = ""
@@ -1396,6 +1661,8 @@ class LoginState(rx.State):
 
     @rx.event
     def set_payment_method(self, value: str):
+        if self.checkout_locked:
+            return
         self.payment_method = value
 
     @rx.event
@@ -1404,15 +1671,24 @@ class LoginState(rx.State):
             return rx.redirect("/")
         if self.is_finalizing_sale:
             return
+        if self.checkout_id and self.checkout_locked:
+            return await self.check_payment()
+        if not self.checkout_recovery_ready or self.is_loading_checkouts:
+            if not self.checkout_recovery_error:
+                self.checkout_recovery_error = (
+                    "Consulte os pagamentos antes de gerar uma cobrança. "
+                    "Use Tentar recuperar pagamentos para verificar os pedidos existentes."
+                )
+            self.sales_error = self.checkout_recovery_error
+            return
         if not self.cart:
             self.sales_error = "Adicione produtos ao carrinho antes de finalizar."
             return
 
         payment_methods = {
-            "Dinheiro": "dinheiro",
             "PIX": "pix",
             "Crédito": "credito",
-            "Débito": "debito",
+            "Débito (fatura Asaas)": "debito",
         }
         payment_method = payment_methods.get(self.payment_method)
         if payment_method is None:
@@ -1443,83 +1719,239 @@ class LoginState(rx.State):
                 )
                 return
 
+        if payment_method == "debito" and customer_id is None:
+            self.sales_error = "Selecione um cliente cadastrado com nome e CPF para emitir a fatura de débito."
+            return
+
+        if not self.checkout_locked:
+            self.checkout_id = 0
+            self.checkout_status = ""
+            self.checkout_url = ""
+            self._checkout_key = str(uuid4())
+        self.checkout_locked = True
+        self.checkout_message = "Preparando pagamento no Sandbox do Asaas."
         self.is_finalizing_sale = True
         self.sales_error = ""
         self.sales_notice = ""
         try:
             response = await xano.request(
                 "POST",
-                "/venda/finalizar",
+                "/venda/checkout",
                 auth_token=self._auth_token,
                 base_url=xano.XANO_PHARMACY_API_URL,
                 payload={
+                    "idempotency_key": self._checkout_key,
                     "itens": items,
                     "cliente_id": customer_id,
                     "forma_pagamento": payment_method,
                 },
+                timeout=30.0,
             )
             response_data = xano.response_data(response)
             if response.status_code not in (200, 201):
                 self.sales_error = xano.response_message(
                     response_data,
-                    f"Não foi possível finalizar a venda (HTTP {response.status_code}).",
+                    f"Não foi possível gerar o pagamento (HTTP {response.status_code}).",
                 )
+                if 400 <= response.status_code < 500 and response.status_code != 408:
+                    self.checkout_locked = False
+                    self._checkout_key = ""
+                self.checkout_message = "A venda ainda não foi concluída. Verifique o pagamento antes de repetir."
                 return
 
-            sale = (
-                response_data.get("venda")
-                if isinstance(response_data, dict)
-                else None
-            )
-            sale_id = sale.get("id") if isinstance(sale, dict) else None
-            if (
-                not isinstance(response_data, dict)
-                or response_data.get("success") is not True
-                or isinstance(sale_id, bool)
-                or not isinstance(sale_id, int)
-                or sale_id < 1
-            ):
-                logger.error("O Xano retornou sucesso sem confirmar uma venda válida.")
-                self.sales_error = xano.response_message(
-                    response_data,
-                    "O Xano não confirmou a venda. O carrinho foi preservado; "
-                    "atualize o histórico antes de tentar novamente.",
-                )
-                return
-
-            self.cart = []
-            self.selected_customer = ""
-            self.customer_status = "unregistered"
-            self.customer_notice = ""
-            self.show_cart_panel = False
-            await self.load_sales()
-            if self.sales_error:
-                self.sales_notice = (
-                    "Venda finalizada, mas não foi possível atualizar o catálogo "
-                    "e o histórico. Atualize a tela antes de iniciar outra venda."
-                )
-                logger.error(
-                    "A venda foi finalizada, mas a atualização do catálogo/histórico falhou."
-                )
-                return
-            self.sales_notice = "Venda finalizada e estoque atualizado com sucesso."
+            checkout = payments.validated_checkout(response_data)
+            self._apply_checkout(checkout)
+            if checkout["status"] == "paid":
+                await self._complete_paid_checkout()
         except httpx.RequestError:
-            logger.warning("A finalização de venda no Xano falhou.")
+            logger.warning("A criação de checkout no Xano não foi confirmada.")
             self.sales_error = (
-                "Não foi possível confirmar a finalização no Xano. "
-                "O carrinho foi preservado; atualize o histórico antes de tentar novamente."
+                "Não foi possível confirmar o pagamento. O carrinho foi preservado. "
+                "Verifique o status; uma nova tentativa reutilizará a mesma chave do pedido."
             )
+        except ValueError as error:
+            self.sales_error = str(error)
         finally:
             self.is_finalizing_sale = False
 
+    def _apply_checkout(self, checkout: dict[str, Any]):
+        self.checkout_id = checkout["id"]
+        self.checkout_status = checkout["status"]
+        self.checkout_url = checkout["checkout_url"]
+        self.checkout_total = self._format_currency(checkout["total_centavos"] / 100)
+        self.checkout_locked = checkout["status"] in payments.OPEN_STATUSES
+        messages = {
+            "pending": "Pagamento ainda não confirmado. Se você já pagou, aguarde alguns instantes e clique em Verificar pagamento novamente.",
+            "creating": "O pagamento está sendo preparado. Verifique novamente em instantes.",
+            "uncertain": "A criação precisa de conferência no Asaas. Não gere outra cobrança.",
+            "manual_review": "O pagamento precisa de conferência pelo responsável. A venda não foi concluída automaticamente.",
+            "failed": "O Asaas recusou o checkout. O estoque reservado foi liberado.",
+            "canceled": "Pagamento cancelado. Você pode preparar uma nova tentativa.",
+            "expired": "Pagamento expirado. Você pode preparar uma nova tentativa.",
+            "paid": "Pagamento confirmado e venda registrada.",
+        }
+        self.checkout_message = messages[checkout["status"]]
+
+    async def _complete_paid_checkout(self):
+        paid_order_id = self.checkout_id
+        confirmation = (
+            f"Pagamento confirmado — pedido #{paid_order_id}, R$ {self.checkout_total}. "
+            "Venda registrada."
+        )
+        self.pending_checkouts = [
+            order for order in self.pending_checkouts if order["id"] != paid_order_id
+        ]
+        self.checkout_message = confirmation
+        self.sales_notice = confirmation
+        self.cart = []
+        self.selected_customer = ""
+        self.customer_status = "unregistered"
+        self.customer_notice = ""
+        self.show_cart_panel = False
+        self.checkout_locked = False
+        self.checkout_id = 0
+        self.checkout_url = ""
+        self._checkout_key = ""
+        await self.load_sales()
+        self.sales_notice = confirmation
+
+    def _reset_checkout_recovery(self):
+        if self.sales_error == self.checkout_recovery_error:
+            self.sales_error = ""
+        self.checkout_recovery_ready = False
+        self.checkout_recovery_error = ""
+        self.is_loading_checkouts = False
+
+    async def _load_checkouts(self):
+        self.checkout_recovery_ready = False
+        self.is_loading_checkouts = True
+        try:
+            records = await payments.get_checkouts(self._auth_token, all_pages=True)
+            self.pending_checkouts = [row for row in records if row["status"] in payments.OPEN_STATUSES]
+            self.checkout_recovery_ready = True
+            if self.checkout_recovery_error and self.sales_error == self.checkout_recovery_error:
+                self.sales_error = ""
+            self.checkout_recovery_error = ""
+        except (httpx.RequestError, ValueError):
+            logger.warning("Não foi possível atualizar a lista de pagamentos pendentes.")
+            self.checkout_recovery_error = (
+                "Não foi possível consultar todos os pagamentos. "
+                "Novas cobranças estão bloqueadas. Tente recuperar os pagamentos novamente."
+            )
+            self.sales_error = self.checkout_recovery_error
+        finally:
+            self.is_loading_checkouts = False
+
+    @rx.event
+    async def retry_checkout_recovery(self):
+        if not self._auth_token:
+            return rx.redirect("/")
+        if self.is_loading_checkouts or self.is_finalizing_sale or self.is_checking_payment:
+            return
+        await self._load_checkouts()
+
+    @rx.event
+    async def check_payment(self):
+        if not self._auth_token:
+            return rx.redirect("/")
+        if self.is_checking_payment or self.is_finalizing_sale:
+            return
+        if not self.checkout_id and not self._checkout_key:
+            return
+        self.is_checking_payment = True
+        self.sales_error = ""
+        try:
+            records = await payments.get_checkouts(self._auth_token, pedido_id=self.checkout_id,
+                                                  idempotency_key=self._checkout_key)
+            if len(records) != 1:
+                self.checkout_message = "Ainda não foi possível localizar o pedido. Tente gerar novamente para reutilizar a mesma chave, sem alterar o carrinho."
+                return
+            checkout = records[0]
+            if checkout["status"] == "uncertain" and checkout.get("forma_pagamento") == "debito":
+                response = await xano.request(
+                    "POST", "/venda/checkout/conciliar_fatura", auth_token=self._auth_token,
+                    base_url=xano.XANO_PHARMACY_API_URL, payload={"pedido_id": checkout["id"]}, timeout=25.0,
+                )
+                if response.status_code != 200:
+                    raise ValueError("A fatura ainda precisa de conferência no Asaas.")
+                recovered = payments.validated_checkout(xano.response_data(response))
+                if recovered["id"] != checkout["id"]:
+                    raise ValueError("A consulta retornou outro pedido.")
+                checkout = recovered
+            self._apply_checkout(checkout)
+            if checkout["status"] == "paid":
+                await self._complete_paid_checkout()
+        except (httpx.RequestError, ValueError):
+            self.sales_error = "Não foi possível confirmar o pagamento. O carrinho foi preservado."
+        finally:
+            self.is_checking_payment = False
+
+    @rx.event
+    async def resume_checkout(self, pedido_id: int):
+        if not self._auth_token:
+            return rx.redirect("/")
+        if self.cart or self.checkout_locked:
+            self.sales_error = "Verifique o pedido atual ou limpe o carrinho antes de recuperar outro pagamento."
+            return
+        try:
+            records = await payments.get_checkouts(self._auth_token, pedido_id=pedido_id)
+            if len(records) != 1:
+                raise ValueError
+            checkout = records[0]
+            if checkout["status"] == "paid":
+                checkout = payments.validated_checkout(checkout)
+                confirmation = (
+                    f"Pagamento confirmado — pedido #{checkout['id']}, "
+                    f"R$ {self._format_currency(checkout['total_centavos'] / 100)}. "
+                    f"Venda #{checkout['venda_id']} registrada."
+                )
+                self.pending_checkouts = [
+                    row for row in self.pending_checkouts if row["id"] != checkout["id"]
+                ]
+                self.checkout_message = confirmation
+                await self.load_sales()
+                self.sales_notice = confirmation
+                return
+            if checkout["status"] not in payments.OPEN_STATUSES:
+                await self._load_checkouts()
+                self.checkout_message = "Esse pagamento já foi encerrado. Consulte o histórico."
+                return
+            items = checkout.get("itens")
+            if not isinstance(items, list) or not items:
+                raise ValueError
+            cart = []
+            for item in items:
+                price = int(item["preco_unitario_centavos"]) / 100
+                quantity = int(item["quantidade"])
+                cart.append({"produto_id": int(item["produto_id"]), "nome": str(item["nome"]),
+                             "quantidade": quantity, "preco": price,
+                             "preco_formatado": self._format_currency(price),
+                             "estoque_quantidade": quantity})
+            self.cart = cart
+            customer = next((record for record in self.customers
+                             if _reference_id(record.get("id")) == _reference_id(checkout.get("cliente_id"))), None)
+            self.selected_customer = (
+                f"{customer.get('nome', '')} · CPF {customer.get('cpf', '')}" if customer else ""
+            )
+            self.customer_status = "registered" if customer else "unregistered"
+            self.payment_method = {"pix": "PIX", "credito": "Crédito", "debito": "Débito (fatura Asaas)"}.get(checkout.get("forma_pagamento"), "Crédito")
+            self._apply_checkout(checkout)
+            self.show_cart_panel = True
+        except (httpx.RequestError, ValueError, KeyError, TypeError):
+            self.sales_error = "Não foi possível recuperar o pagamento. Atualize a lista."
+
     @rx.event
     def set_selected_customer(self, value: str):
+        if self.checkout_locked:
+            return
         self.selected_customer = value
         self.customer_status = "registered" if value else "unregistered"
         self.customer_notice = ""
 
     @rx.event
     def open_customer_form(self):
+        if self.checkout_locked:
+            return
         self.customer_name = ""
         self.customer_cpf = ""
         self.customer_phone = ""
@@ -1549,6 +1981,9 @@ class LoginState(rx.State):
 
     @rx.event
     async def save_customer(self):
+        if self.checkout_locked:
+            self.customer_form_error = "O pedido já está vinculado a um pagamento."
+            return
         name = self.customer_name.strip()
         cpf = self._cpf_digits(self.customer_cpf)
         phone = self.customer_phone.strip()
@@ -1879,7 +2314,8 @@ def text_field(
         width="100%",
         padding="0.65em 1em",
         background=COLOR_INPUT_BG,
-        border=f"1px solid {COLOR_BORDER}",
+        border=f"1px solid {COLOR_INPUT_BORDER}",
+        class_name="pharmacy-auth-field",
         border_radius="12px",
         spacing="3",
         align_items="center",
@@ -1912,7 +2348,8 @@ def password_field() -> rx.Component:
         width="100%",
         padding="0.65em 1em",
         background=COLOR_INPUT_BG,
-        border=f"1px solid {COLOR_BORDER}",
+        border=f"1px solid {COLOR_INPUT_BORDER}",
+        class_name="pharmacy-auth-field",
         border_radius="12px",
         spacing="3",
         align_items="center",
@@ -1950,7 +2387,8 @@ def password_input(
         width="100%",
         padding="0.65em 1em",
         background=COLOR_INPUT_BG,
-        border=f"1px solid {COLOR_BORDER}",
+        border=f"1px solid {COLOR_INPUT_BORDER}",
+        class_name="pharmacy-auth-field",
         border_radius="12px",
         spacing="3",
         align_items="center",
@@ -2054,7 +2492,7 @@ def login_form() -> rx.Component:
             padding="1.2em 0",
             border_radius="12px",
             background=f"linear-gradient(90deg, {COLOR_ACCENT_2}, {COLOR_ACCENT})",
-            color="white",
+            color=COLOR_BG_DARK,
             font_weight="700",
             cursor="pointer",
             _hover={"filter": "brightness(1.08)"},
@@ -2110,6 +2548,7 @@ def register_form() -> rx.Component:
             margin_bottom="1em",
         ),
         form_message(LoginState.register_error_message),
+        rx.cond(LoginState.register_notice != '', rx.text(LoginState.register_notice, color='#86efac', role='status')),
         text_field(
             "user",
             "Nome completo",
@@ -2137,7 +2576,7 @@ def register_form() -> rx.Component:
             padding="1.2em 0",
             border_radius="12px",
             background=f"linear-gradient(90deg, {COLOR_ACCENT_2}, {COLOR_ACCENT})",
-            color="white",
+            color=COLOR_BG_DARK,
             font_weight="700",
             cursor="pointer",
         ),
@@ -2212,7 +2651,7 @@ def forgot_password_form() -> rx.Component:
             padding="1.2em 0",
             border_radius="12px",
             background=f"linear-gradient(90deg, {COLOR_ACCENT_2}, {COLOR_ACCENT})",
-            color="white",
+            color=COLOR_BG_DARK,
             font_weight="700",
             cursor="pointer",
         ),
@@ -2280,7 +2719,7 @@ def reset_password_form() -> rx.Component:
                     padding="1.2em 0",
                     border_radius="12px",
                     background=f"linear-gradient(90deg, {COLOR_ACCENT_2}, {COLOR_ACCENT})",
-                    color="white",
+                    color=COLOR_BG_DARK,
                     font_weight="700",
                     cursor="pointer",
                 ),
@@ -2328,6 +2767,7 @@ def auth_page_shell(content: rx.Component) -> rx.Component:
         ),
         width="100%",
         min_height="100vh",
+        class_name="pharmacy-auth",
         background=(
             f"radial-gradient(circle at 50% 0%, #1a2233 0%, "
             f"{COLOR_BG_DARK} 60%)"
@@ -2393,6 +2833,14 @@ def splash_page() -> rx.Component:
     )
 
 
+def shop_brand_name() -> rx.Component:
+    return rx.text(
+        rx.cond(LoginState.shop_display_name != '', LoginState.shop_display_name, 'DROGA-NONIMO'),
+        color='white', font_weight='700', font_size='1rem', line_height='1.4',
+        text_align='center', overflow_wrap='anywhere', width='100%', min_width='0',
+    )
+
+
 def management_sidebar(active: str) -> rx.Component:
     def item(label: str, icon_name: str, route: str, key: str) -> rx.Component:
         row = rx.hstack(
@@ -2434,7 +2882,7 @@ def management_sidebar(active: str) -> rx.Component:
     return rx.box(
         rx.vstack(
             rx.link(
-                logo("140px"),
+                rx.vstack(logo("140px"), shop_brand_name(), width='100%', spacing='2', align='center'),
                 href="/dashboard",
                 width="100%",
                 display="flex",
@@ -2446,8 +2894,8 @@ def management_sidebar(active: str) -> rx.Component:
             item("Gestão de Estoque", "boxes", "/estoque", "stock"),
             item("Vendas", "shopping-cart", "/vendas", "sales"),
             item("Categorias", "tag", "/categorias", "categories"),
-            sidebar_item_disabled("Funcionários", "users"),
-            sidebar_item_disabled("Configurações", "settings"),
+            rx.cond(LoginState.staff_role == 'administrador', item("Funcionários", "users", "/funcionarios", "employees")),
+            item("Configurações", "settings", "/configuracoes", "settings"),
             rx.spacer(),
             rx.hstack(
                 rx.avatar(
@@ -2481,7 +2929,13 @@ def management_sidebar(active: str) -> rx.Component:
         ),
         width="280px",
         min_width="280px",
-        min_height="100vh",
+        height="100dvh",
+        position="sticky",
+        top="0",
+        align_self="flex-start",
+        flex_shrink="0",
+        display=["none", "none", "block"],
+        overflow_y="auto",
         background="linear-gradient(180deg, rgba(10,20,36,1), rgba(18,38,58,1))",
         border_right="1px solid rgba(255,255,255,0.08)",
     )
@@ -2501,12 +2955,32 @@ def sidebar_item_disabled(label: str, icon_name: str) -> rx.Component:
     )
 
 
+def management_mobile_navigation(active: str) -> rx.Component:
+    def mobile_link(label, route, key):
+        return rx.link(label, href=route, color='white', padding='0.6rem',
+                       border_radius='8px', font_weight='600',
+                       background='#166534' if active == key else 'transparent')
+
+    return rx.vstack(
+        rx.hstack(rx.link(shop_brand_name(), href='/dashboard', min_width='0', flex='1'),
+                  rx.button('Sair', on_click=LoginState.logout, variant='outline', color='white', flex_shrink='0'), width='100%'),
+        rx.flex(mobile_link('Visão Geral', '/dashboard', 'overview'),
+                mobile_link('Estoque', '/estoque', 'stock'),
+                mobile_link('Vendas', '/vendas', 'sales'),
+                mobile_link('Categorias', '/categorias', 'categories'),
+                rx.cond(LoginState.staff_role == 'administrador', mobile_link('Funcionários', '/funcionarios', 'employees')),
+                mobile_link('Configurações', '/configuracoes', 'settings'), flex_wrap='wrap', gap='0.25rem', width='100%'),
+        padding='1rem', background='#12263a', width='100%', display=['flex', 'flex', 'none'],
+        role='navigation', aria_label='Navegação principal')
+
+
 def management_page_shell(
     active: str,
     title: str,
     content: rx.Component,
 ) -> rx.Component:
-    return rx.box(
+    page = rx.box(
+        management_mobile_navigation(active),
         rx.hstack(
             management_sidebar(active),
             rx.box(
@@ -2520,11 +2994,12 @@ def management_page_shell(
                     ),
                     content,
                     width="100%",
-                    padding="2rem",
+                    padding=["1rem", "1.5rem", "2rem"],
                     spacing="5",
                     align_items="stretch",
                 ),
                 width="100%",
+                min_width="0",
                 min_height="100vh",
                 background="#f3f4f6",
                 overflow_x="auto",
@@ -2537,25 +3012,63 @@ def management_page_shell(
         min_height="100vh",
         background="#f3f4f6",
     )
+    return rx.theme(
+        page,
+        appearance="light",
+        accent_color="green",
+        has_background=False,
+        width="100%",
+        class_name="pharmacy-management",
+    )
 
 
 def product_category_search_control() -> rx.Component:
-    return rx.vstack(
+    control = rx.vstack(
         rx.text(
-            "Filtrar por departamento ou categoria",
+            "Categoria",
             color="#34485b",
             font_size="0.88rem",
             font_weight="700",
         ),
-        rx.select(
-            LoginState.product_category_options,
+        rx.select.root(
+            rx.select.trigger(
+                placeholder="Todas as categorias",
+                aria_label="Categoria",
+                width="100%",
+                height="48px",
+                size="3",
+                variant="surface",
+                background="#ffffff",
+                color="#172b3a",
+                font_size="1rem",
+                font_weight="600",
+                padding_x="1rem",
+                border="1px solid #64748b",
+                border_radius="8px",
+                box_shadow="none",
+                _hover={"border_color": "#16a34a", "background": "#f0fdf4"},
+                _focus_visible={"outline": "2px solid #16a34a", "outline_offset": "2px"},
+                style={
+                    "&[data-placeholder]": {"color": "#334155"},
+                    "& span": {"color": "inherit", "opacity": "1"},
+                    "& svg": {"color": "#15803d", "opacity": "1"},
+                },
+            ),
+            rx.select.content(
+                rx.select.group(
+                    rx.foreach(LoginState.product_category_options, lambda option: rx.select.item(
+                        option, value=option, color="#172b3a", font_size="0.95rem", min_height="40px",
+                        style={
+                            "&[data-highlighted]": {"background": "#dcfce7", "color": "#14532d"},
+                            "&[data-state=checked]": {"background": "#f0fdf4", "font_weight": "600"},
+                        },
+                    )),
+                ),
+                background="white", color="#1f2c39", border="1px solid #e2e8f0",
+                border_radius="8px", max_height="320px", position="popper",
+            ),
             value=LoginState.product_category_search,
             on_change=LoginState.set_product_category_search,
-            placeholder="Todas as categorias",
-            aria_label="Filtrar por departamento ou categoria",
-            width="100%",
-            background="white",
-            color="#1f2c39",
         ),
         rx.cond(
             LoginState.category_error != "",
@@ -2565,17 +3078,97 @@ def product_category_search_control() -> rx.Component:
                 font_size="0.76rem",
                 role="alert",
             ),
-            rx.text(
-                "O filtro usa a categoria associada ao produto e inclui as "
-                "subcategorias do departamento selecionado.",
-                color="#64748b",
-                font_size="0.76rem",
-                line_height="1.4",
-            ),
+            rx.fragment(),
         ),
         width="100%",
         spacing="2",
         align_items="stretch",
+    )
+    return rx.theme(
+        control, appearance="light", accent_color="green", has_background=False,
+        width="100%",
+    )
+
+
+def medicine_badges(product: rx.Var) -> rx.Component:
+    return rx.flex(
+        rx.cond(product['tipo_medicamento'] != 'nao_classificado',
+                rx.badge(product['tipo_medicamento_label'], color_scheme='green', variant='soft')),
+        rx.cond(product['armazenamento'] != 'nao_informado',
+                rx.badge(product['armazenamento_label'], color_scheme='blue', variant='soft')),
+        rx.cond(product['controlado'],
+                rx.badge('Controlado · ', product['lista_controle_label'], color_scheme='amber', variant='soft')),
+        rx.cond((product['tipo_receita'] != 'nao_informado') & (product['tipo_receita'] != 'nao_se_aplica'),
+                rx.badge(product['tipo_receita_label'], color_scheme='gray', variant='soft', white_space='normal')),
+        rx.cond(product['classificacao_pendente'],
+                rx.text('Classificação a conferir', font_size='0.75rem', color='#64748b')),
+        gap='0.35rem', flex_wrap='wrap', align_items='center', width='100%',
+    )
+
+
+def medicine_filters() -> rx.Component:
+    definitions = [
+        ('Tipo de medicamento', 'tipo_medicamento', LoginState.medicine_type_filter),
+        ('Conservação', 'armazenamento', LoginState.medicine_storage_filter),
+        ('Lista de controle', 'lista_controle', LoginState.medicine_control_filter),
+        ('Tipo de receita', 'tipo_receita', LoginState.medicine_prescription_filter),
+    ]
+
+    def control(label, field, value):
+        options = [medicine.CATALOG[field]['filter'], *medicine.CATALOG[field]['values'].values()]
+        if field == 'lista_controle':
+            options.insert(1, 'Todos os controlados')
+        return rx.vstack(
+            rx.text(label, font_size='0.82rem', font_weight='600', color='#34485b'),
+            rx.select(options, value=value, on_change=lambda selected: LoginState.change_medicine_filter(field, selected),
+                      custom_attrs={'aria-label': 'Filtrar por ' + label.lower()}, width='100%', size='3'),
+            align_items='stretch', spacing='2', min_width='0',
+        )
+
+    return rx.vstack(
+        rx.grid(*(control(*definition) for definition in definitions),
+                columns=rx.breakpoints(initial='1', sm='2', lg='4'), spacing='3', width='100%'),
+        rx.hstack(
+            rx.text(LoginState.filtered_products.length(), rx.cond(LoginState.filtered_products.length() == 1, ' produto encontrado', ' produtos encontrados'), color='#475569', font_size='0.82rem', role='status'),
+            rx.spacer(),
+            rx.button('Limpar classificação', on_click=LoginState.clear_medicine_filters, variant='ghost', size='2'),
+            width='100%', align_items='center', flex_wrap='wrap',
+        ),
+        width='100%', spacing='3', align_items='stretch',
+    )
+
+
+def medicine_product_form() -> rx.Component:
+    definitions = [
+        ('Tipo de medicamento', 'tipo_medicamento', LoginState.product_medicine_type),
+        ('Conservação', 'armazenamento', LoginState.product_storage),
+        ('Lista de controle especial', 'lista_controle', LoginState.product_control_list),
+        ('Tipo de receita', 'tipo_receita', LoginState.product_prescription),
+    ]
+
+    def control(label, field, value):
+        return rx.vstack(
+            rx.text(label, font_size='0.85rem', font_weight='600', color='#34485b'),
+            rx.select(list(medicine.CATALOG[field]['values'].values()), value=value,
+                      on_change=lambda selected: LoginState.change_product_classification(field, selected),
+                      custom_attrs={'aria-label': label}, disabled=LoginState.is_saving_product,
+                      size='3', width='100%'),
+            align_items='stretch', spacing='2', min_width='0',
+        )
+
+    return rx.vstack(
+        rx.heading('Classificação farmacêutica', as_='h3', size='3', color='#1f2c39'),
+        rx.text('O tipo, a conservação e o controle são independentes. Confira a apresentação na embalagem, na bula e no registro do produto.',
+                font_size='0.82rem', color='#475569'),
+        rx.grid(*(control(*definition) for definition in definitions),
+                columns=rx.breakpoints(initial='1', sm='2'), spacing='3', width='100%'),
+        rx.text('A1/A2/A3: em regra, notificação A amarela. B1: B azul. B2: B2 azul. Confira exceções e adendos antes de definir a receita.',
+                font_size='0.78rem', color='#475569'),
+        rx.text('Observações farmacêuticas (opcional)', font_size='0.85rem', font_weight='600', color='#34485b'),
+        rx.text_area(value=LoginState.product_pharmacy_notes, on_change=LoginState.set_product_pharmacy_notes,
+                     aria_label='Observações farmacêuticas', max_length=500, disabled=LoginState.is_saving_product,
+                     placeholder='Ex.: conservação conforme bula e observações da apresentação.', width='100%', min_height='80px'),
+        width='100%', align_items='stretch', spacing='3', padding_top='0.5rem',
     )
 
 
@@ -2604,10 +3197,10 @@ def stock_page() -> rx.Component:
                 height="48px",
                 padding="0 0.9rem",
                 background="#f8fafc",
-                border="1px solid #cbd5e1",
+                border="1px solid #64748b",
                 border_radius="10px",
                 color="#1f2c39",
-                _placeholder={"color": "#94a3b8"},
+                _placeholder={"color": "#64748b"},
                 _focus={
                     "border": "1px solid #16a34a",
                     "box_shadow": "0 0 0 3px rgba(22,163,74,0.12)",
@@ -2634,7 +3227,7 @@ def stock_page() -> rx.Component:
                         border_radius="10px",
                     ),
                     rx.box(
-                        rx.icon("image", size=22, color="#94a3b8"),
+                        rx.icon("image", size=22, color="#64748b"),
                         width="56px",
                         height="56px",
                         background="#f1f5f9",
@@ -2656,9 +3249,10 @@ def stock_page() -> rx.Component:
                 rx.text(
                     "Código: ",
                     product["codigo_barras"],
-                    color="#64748b",
+                    color="#475569",
                     font_size="0.82rem",
                 ),
+                medicine_badges(product),
                 align_items="flex-start",
                 spacing="1",
                 width="38%",
@@ -2673,7 +3267,7 @@ def stock_page() -> rx.Component:
                 rx.cond(
                     quantity <= 5,
                     rx.text("Estoque baixo", color="#dc2626", font_size="0.78rem"),
-                    rx.text("Disponível", color="#16a34a", font_size="0.78rem"),
+                    rx.text("Disponível", color="#15803d", font_size="0.78rem"),
                 ),
                 align_items="flex-start",
                 spacing="1",
@@ -2725,26 +3319,30 @@ def stock_page() -> rx.Component:
             ),
             rx.hstack(
                 rx.icon("search", size=19, color="#475569"),
-                rx.input(
+                rx.el.input(
                     placeholder="Nome ou código de barras",
                     value=LoginState.product_search,
                     on_change=LoginState.set_product_search,
                     aria_label="Pesquisar produtos por nome ou código de barras",
                     width="100%",
+                    min_width="0",
+                    flex="1",
                     height="48px",
                     padding="0 0.2rem",
-                    color="#1f2c39",
+                    color="#172b3a",
+                    font_size="1rem",
+                    font_family="inherit",
                     border="none",
                     outline="none",
                     background="transparent",
-                    _placeholder={"color": "#64748b", "opacity": "1"},
+                    _placeholder={"color": "#475569", "opacity": "1"},
                     _focus={"box_shadow": "none"},
                 ),
                 width="100%",
                 min_height="54px",
                 padding="0 0.9rem",
                 background="#ffffff",
-                border="1px solid #94a3b8",
+                border="1px solid #64748b",
                 border_radius="12px",
                 box_shadow="0 2px 6px rgba(15,23,42,0.06)",
                 spacing="3",
@@ -2760,13 +3358,14 @@ def stock_page() -> rx.Component:
             align_items="stretch",
         ),
         product_category_search_control(),
+        medicine_filters(),
         rx.hstack(
             rx.spacer(),
             rx.button(
                 rx.icon("plus", size=17),
                 "Incluir produto",
                 on_click=LoginState.start_new_product,
-                background="#16a34a",
+                background="#15803d",
                 color="white",
                 border_radius="10px",
                 padding="0.8rem 1rem",
@@ -2781,7 +3380,7 @@ def stock_page() -> rx.Component:
         ),
         rx.cond(
             LoginState.stock_notice != "",
-            rx.text(LoginState.stock_notice, color="#16a34a", role="status"),
+            rx.text(LoginState.stock_notice, color="#15803d", role="status"),
             rx.fragment(),
         ),
         rx.dialog.root(
@@ -2800,7 +3399,7 @@ def stock_page() -> rx.Component:
                         ),
                         rx.dialog.description(
                             "Preencha os dados abaixo para manter seu estoque atualizado.",
-                            color="#64748b",
+                            color="#475569",
                             font_size="0.9rem",
                         ),
                         align_items="flex-start",
@@ -2810,7 +3409,7 @@ def stock_page() -> rx.Component:
                         rx.button(
                             rx.icon("x", size=18),
                             variant="ghost",
-                            color="#64748b",
+                            color="#475569",
                             aria_label="Fechar formulário",
                         )
                     ),
@@ -2897,6 +3496,7 @@ def stock_page() -> rx.Component:
                     LoginState.set_product_image_url,
                     "url",
                 ),
+                medicine_product_form(),
                 rx.cond(
                     LoginState.product_image_preview_url != "",
                     rx.vstack(
@@ -2925,7 +3525,7 @@ def stock_page() -> rx.Component:
                 ),
                 rx.text(
                     "A foto aparece aqui pela URL informada. Para mantê-la após salvar, o Xano precisa aceitar e armazenar imagem_url.",
-                    color="#64748b",
+                    color="#475569",
                     font_size="0.8rem",
                     margin_top="-0.5rem",
                 ),
@@ -2948,12 +3548,12 @@ def stock_page() -> rx.Component:
                         ),
                         on_click=LoginState.save_product,
                         loading=LoginState.is_saving_product,
-                        background="#16a34a",
+                        background="#15803d",
                         color="white",
                         height="44px",
                         padding="0 1.3rem",
                         border_radius="10px",
-                        _hover={"background": "#15803d"},
+                        _hover={"background": "#166534"},
                     ),
                     width="100%",
                     justify="end",
@@ -2991,7 +3591,7 @@ def stock_page() -> rx.Component:
                 LoginState.is_loading_products,
                 rx.text(
                     "Carregando produtos do Xano...",
-                    color="#64748b",
+                    color="#475569",
                     padding="1rem",
                 ),
                 rx.fragment(),
@@ -3006,7 +3606,7 @@ def stock_page() -> rx.Component:
                         "Ainda não há produtos cadastrados no Xano.",
                         "Nenhum produto encontrado para essa busca.",
                     ),
-                    color="#64748b",
+                    color="#475569",
                     padding="1rem",
                 ),
                 rx.fragment(),
@@ -3050,7 +3650,7 @@ def categories_page() -> rx.Component:
                 height="46px",
                 padding="0 0.8rem",
                 background="#f8fafc",
-                border="1px solid #cbd5e1",
+                border="1px solid #64748b",
                 border_radius="10px",
                 color="#1f2c39",
                 _focus={
@@ -3110,7 +3710,13 @@ def categories_page() -> rx.Component:
         return rx.vstack(
             rx.hstack(
                 rx.box(
-                    rx.icon("shapes", size=22, color="#1f2937"),
+                    rx.center(
+                        rx.icon("shapes", size=22, color="#1f2937"),
+                        width="32px",
+                        height="32px",
+                        background="#ffffff",
+                        border_radius="8px",
+                    ),
                     width="48px",
                     height="48px",
                     display="flex",
@@ -3122,7 +3728,7 @@ def categories_page() -> rx.Component:
                 rx.vstack(
                     rx.text(
                         "DEPARTAMENTO",
-                        color="#64748b",
+                        color="#475569",
                         font_size="0.68rem",
                         font_weight="700",
                         letter_spacing="0.08em",
@@ -3161,7 +3767,7 @@ def categories_page() -> rx.Component:
             ),
             rx.text(
                 group["descricao"],
-                color="#64748b",
+                color="#475569",
                 font_size="0.88rem",
                 line_height="1.5",
                 width="100%",
@@ -3192,13 +3798,13 @@ def categories_page() -> rx.Component:
             rx.vstack(
                 rx.text(
                     "Navegue por departamentos e encontre os grupos de produtos da farmácia.",
-                    color="#64748b",
+                    color="#475569",
                     font_size="0.95rem",
                     line_height="1.6",
                 ),
                 rx.text(
                     "Uma visão organizada para facilitar a consulta do catálogo.",
-                    color="#64748b",
+                    color="#475569",
                     font_size="0.88rem",
                 ),
                 align_items="flex-start",
@@ -3234,11 +3840,11 @@ def categories_page() -> rx.Component:
                     rx.icon("plus", size=16),
                     "Nova categoria",
                     on_click=LoginState.start_new_category,
-                    background="#16a34a",
+                    background="#15803d",
                     color="white",
                     border_radius="10px",
                     padding="0.75rem 1rem",
-                    _hover={"background": "#15803d"},
+                    _hover={"background": "#166534"},
                 ),
                 width="100%",
                 align_items=["flex-start", "flex-end"],
@@ -3250,7 +3856,7 @@ def categories_page() -> rx.Component:
             spacing="4",
         ),
         rx.hstack(
-            rx.icon("search", size=18, color="#64748b"),
+            rx.icon("search", size=18, color="#475569"),
             rx.input(
                 placeholder="Buscar departamento ou subcategoria",
                 value=LoginState.category_search_query,
@@ -3270,7 +3876,7 @@ def categories_page() -> rx.Component:
             min_height="52px",
             padding="0 0.9rem",
             background="white",
-            border="1px solid #cbd5e1",
+            border="1px solid #64748b",
             border_radius="12px",
             spacing="3",
             align_items="center",
@@ -3283,7 +3889,7 @@ def categories_page() -> rx.Component:
             LoginState.is_loading_categories,
             rx.text(
                 "Carregando categorias do Xano...",
-                color="#64748b",
+                color="#475569",
                 role="status",
             ),
             rx.fragment(),
@@ -3321,7 +3927,7 @@ def categories_page() -> rx.Component:
                         ),
                         rx.dialog.description(
                             "Gerencie o catálogo persistido no Xano.",
-                            color="#64748b",
+                            color="#475569",
                             font_size="0.9rem",
                         ),
                         align_items="flex-start",
@@ -3331,7 +3937,7 @@ def categories_page() -> rx.Component:
                         rx.button(
                             rx.icon("x", size=18),
                             variant="ghost",
-                            color="#64748b",
+                            color="#475569",
                             aria_label="Fechar formulário de categoria",
                         )
                     ),
@@ -3437,7 +4043,7 @@ def categories_page() -> rx.Component:
                         on_click=LoginState.save_category,
                         loading=LoginState.is_saving_category,
                         disabled=LoginState.is_saving_category,
-                        background="#16a34a",
+                        background="#15803d",
                         color="white",
                         height="44px",
                         padding="0 1.2rem",
@@ -3475,7 +4081,7 @@ def categories_page() -> rx.Component:
                     ),
                     "? A operação pode ser recusada pelo Xano se houver produtos "
                     "ou subcategorias vinculados.",
-                    color="#64748b",
+                    color="#475569",
                     font_size="0.9rem",
                 ),
                 rx.cond(
@@ -3539,7 +4145,7 @@ def categories_page() -> rx.Component:
             & (LoginState.category_error == ""),
             rx.text(
                 "Nenhuma categoria encontrada.",
-                color="#64748b",
+                color="#475569",
                 padding="1rem 0",
                 role="status",
             ),
@@ -3548,7 +4154,7 @@ def categories_page() -> rx.Component:
         rx.hstack(
             rx.text(
                 "Classificação inspirada na organização pública de categorias da ",
-                color="#64748b",
+                color="#475569",
                 font_size="0.78rem",
             ),
             rx.link(
@@ -3561,7 +4167,7 @@ def categories_page() -> rx.Component:
             ),
             rx.text(
                 "; nomes e grupos foram adaptados para este projeto.",
-                color="#64748b",
+                color="#475569",
                 font_size="0.78rem",
             ),
             width="100%",
@@ -3590,7 +4196,7 @@ def sales_page() -> rx.Component:
                     border_radius="12px",
                 ),
                 rx.box(
-                    rx.icon("pill", size=34, color="#16a34a"),
+                    rx.icon("pill", size=34, color="#15803d"),
                     width="100%",
                     height="150px",
                     display="flex",
@@ -3606,9 +4212,13 @@ def sales_page() -> rx.Component:
                     color="#1f2c39",
                     font_weight="700",
                     font_size="1rem",
+                    line_height="1.5",
+                    min_height="3rem",
+                    overflow_wrap="anywhere",
                 ),
-                rx.text("R$ ", product["preco_formatado"], color="#16a34a", font_size="1.15rem", font_weight="800"),
-                rx.text("Disponível: ", product["estoque_quantidade"], color="#64748b", font_size="0.82rem"),
+                rx.text("R$ ", product["preco_formatado"], color="#15803d", font_size="1.15rem", font_weight="800"),
+                rx.text("Disponível: ", product["estoque_quantidade"], color="#475569", font_size="0.82rem"),
+                medicine_badges(product),
                 rx.text(
                     product["cart_status"],
                     color=product["cart_status_color"],
@@ -3618,17 +4228,27 @@ def sales_page() -> rx.Component:
                 align_items="flex-start",
                 spacing="2",
                 width="100%",
+                flex="1",
             ),
             rx.button(
                 rx.icon("plus", size=16),
                 "Adicionar",
                 on_click=LoginState.add_to_cart(product["id"]),
                 size="3",
-                background="#16a34a",
+                background="#15803d",
                 color="white",
                 width="100%",
+                height="44px",
+                min_height="44px",
+                border_radius="8px",
+                font_weight="600",
+                margin_top="auto",
+                flex_shrink="0",
+                _hover={"background": "#166534"},
+                _focus_visible={"outline": "3px solid #86efac", "outline_offset": "2px"},
             ),
             width="100%",
+            height="100%",
             padding="1rem",
             background="white",
             border="1px solid #e5e7eb",
@@ -3659,7 +4279,7 @@ def sales_page() -> rx.Component:
                     "R$ ",
                     item["preco_formatado"],
                     " cada",
-                    color="#64748b",
+                    color="#475569",
                     font_size="0.8rem",
                     flex="1",
                     min_width="0",
@@ -3716,12 +4336,12 @@ def sales_page() -> rx.Component:
             rx.text(
                 "Cliente: ",
                 sale["cliente_id"],
-                color="#64748b",
+                color="#475569",
                 width=["100%", "24%"],
             ),
             rx.text("R$ ", sale["valor_total"], color="#1f2c39", width=["100%", "24%"]),
             rx.text(sale["forma_pagamento"], color="#475569", width=["100%", "20%"]),
-            rx.text(sale["criado_em"], color="#64748b", font_size="0.82rem", width=["100%", "16%"]),
+            rx.text(sale["criado_em"], color="#475569", font_size="0.82rem", width=["100%", "16%"]),
             width="100%",
             padding="0.85rem 1rem",
             border_bottom="1px solid #e5e7eb",
@@ -3729,7 +4349,53 @@ def sales_page() -> rx.Component:
             flex_wrap="wrap",
         )
 
+    def pending_checkout_row(order: rx.Var) -> rx.Component:
+        return rx.hstack(
+            rx.text("Pedido #", order["id"], color="#334155"),
+            rx.spacer(),
+            rx.button("Recuperar pagamento", on_click=LoginState.resume_checkout(order["id"]),
+                      variant="outline", disabled=LoginState.checkout_locked),
+            width="100%", flex_wrap="wrap",
+        )
+
     content = rx.vstack(
+        rx.cond(
+            ~LoginState.checkout_recovery_ready,
+            rx.vstack(
+                rx.text(
+                    rx.cond(
+                        LoginState.checkout_recovery_error != "",
+                        LoginState.checkout_recovery_error,
+                        "Consulte os pagamentos existentes antes de gerar uma nova cobrança.",
+                    ),
+                    role="alert", color="#b91c1c",
+                ),
+                rx.button(
+                    "Tentar recuperar pagamentos",
+                    on_click=LoginState.retry_checkout_recovery,
+                    loading=LoginState.is_loading_checkouts,
+                    disabled=LoginState.is_finalizing_sale | LoginState.is_checking_payment,
+                    variant="outline",
+                ),
+                width="100%", align_items="start", spacing="2",
+            ),
+            rx.fragment(),
+        ),
+        rx.cond(
+            (LoginState.checkout_message != "")
+            & (LoginState.checkout_message != "Não foi possível atualizar os pagamentos pendentes. Verifique antes de iniciar uma nova cobrança."),
+            rx.text(LoginState.checkout_message, color="#334155", role="status"),
+            rx.fragment(),
+        ),
+        rx.cond(
+            LoginState.pending_checkouts.length() > 0,
+            rx.vstack(
+                rx.text("Pagamentos pendentes", font_weight="700", color="#334155"),
+                rx.foreach(LoginState.pending_checkouts, pending_checkout_row),
+                width="100%", align_items="stretch", spacing="2",
+            ),
+            rx.fragment(),
+        ),
         rx.hstack(
             rx.spacer(),
             rx.dialog.root(
@@ -3756,7 +4422,7 @@ def sales_page() -> rx.Component:
                                 rx.button(
                                     rx.icon("x", size=18),
                                     variant="ghost",
-                                    color="#64748b",
+                                    color="#475569",
                                     aria_label="Fechar histórico",
                                 )
                             ),
@@ -3779,7 +4445,7 @@ def sales_page() -> rx.Component:
                             LoginState.is_loading_sales,
                             rx.text(
                                 "Carregando histórico do Xano...",
-                                color="#64748b",
+                                color="#475569",
                                 padding="1rem",
                             ),
                             rx.fragment(),
@@ -3789,7 +4455,7 @@ def sales_page() -> rx.Component:
                             & (LoginState.is_loading_sales == False),
                             rx.text(
                                 "Nenhuma venda registrada ainda.",
-                                color="#64748b",
+                                color="#475569",
                                 padding="1rem",
                             ),
                             rx.fragment(),
@@ -3841,8 +4507,14 @@ def sales_page() -> rx.Component:
                     on_change=LoginState.set_product_search,
                     width="100%",
                     background="white",
+                    color="#1f2c39",
+                    height="44px",
+                    border="1px solid #64748b",
+                    border_radius="8px",
+                    style={"& input": {"color": "#1f2c39"}, "& input::placeholder": {"color": "#64748b", "opacity": "1"}},
                 ),
                 product_category_search_control(),
+                medicine_filters(),
                 rx.grid(
                     rx.foreach(LoginState.filtered_products, catalog_row),
                     columns="repeat(auto-fill, minmax(min(100%, 210px), 1fr))",
@@ -3856,7 +4528,7 @@ def sales_page() -> rx.Component:
                     & (LoginState.is_loading_sales == False),
                     rx.text(
                         "Nenhum produto encontrado no catálogo.",
-                        color="#64748b",
+                        color="#475569",
                         padding="1rem 0",
                     ),
                     rx.fragment(),
@@ -3897,13 +4569,13 @@ def sales_page() -> rx.Component:
                         right="24px",
                         bottom="24px",
                         z_index="1000",
-                        background="#16a34a",
+                        background="#15803d",
                         color="white",
                         border_radius="999px",
                         padding="0.9rem 1.2rem",
                         height="58px",
                         box_shadow="0 12px 32px rgba(22,163,74,0.35)",
-                        _hover={"background": "#15803d", "transform": "translateY(-2px)"},
+                        _hover={"background": "#166534", "transform": "translateY(-2px)"},
                     )
                 ),
                 rx.dialog.content(
@@ -3919,7 +4591,7 @@ def sales_page() -> rx.Component:
                                 rx.text(
                                     "Itens selecionados: ",
                                     LoginState.cart_item_count,
-                                    color="#64748b",
+                                    color="#475569",
                                     font_size="0.88rem",
                                 ),
                                 align_items="flex-start",
@@ -3929,7 +4601,7 @@ def sales_page() -> rx.Component:
                                 rx.button(
                                     rx.icon("x", size=18),
                                     variant="ghost",
-                                    color="#64748b",
+                                    color="#475569",
                                     aria_label="Fechar carrinho",
                                     on_click=LoginState.set_cart_panel_open(False),
                                 )
@@ -3977,7 +4649,7 @@ def sales_page() -> rx.Component:
                                     ),
                                     background=rx.cond(
                                         LoginState.customer_status == "registered",
-                                        "#16a34a",
+                                        "#15803d",
                                         "white",
                                     ),
                                     color=rx.cond(
@@ -4022,7 +4694,7 @@ def sales_page() -> rx.Component:
                                         ),
                                         rx.text(
                                             "Selecione um cliente para aplicar o desconto.",
-                                            color="#64748b",
+                                            color="#475569",
                                             font_size="0.86rem",
                                         ),
                                     ),
@@ -4032,13 +4704,13 @@ def sales_page() -> rx.Component:
                                 ),
                                 rx.text(
                                     "Compra sem identificação de cliente.",
-                                    color="#64748b",
+                                    color="#475569",
                                     font_size="0.86rem",
                                 ),
                             ),
                             rx.text(
                                 "Você pode continuar sem selecionar um cliente.",
-                                color="#64748b",
+                                color="#475569",
                                 font_size="0.76rem",
                             ),
                             width="100%",
@@ -4101,9 +4773,10 @@ def sales_page() -> rx.Component:
                         ),
                         rx.text("Forma de pagamento", color="#475569", font_weight="600"),
                         rx.select(
-                            ["Dinheiro", "PIX", "Crédito", "Débito"],
+                            ["PIX", "Crédito", "Débito (fatura Asaas)"],
                             value=LoginState.payment_method,
                             on_change=LoginState.set_payment_method,
+                            disabled=LoginState.checkout_locked,
                             width="100%",
                             color="#111827",
                             background="white",
@@ -4128,24 +4801,50 @@ def sales_page() -> rx.Component:
                                 on_click=LoginState.clear_cart,
                                 variant="outline",
                                 width="100%",
-                                disabled=LoginState.is_finalizing_sale,
+                                disabled=LoginState.is_finalizing_sale | LoginState.checkout_locked,
                             ),
                             rx.button(
                                 rx.cond(
                                     LoginState.is_finalizing_sale,
-                                    "Finalizando...",
-                                    "Finalizar venda",
+                                    "Gerando pagamento...",
+                                    rx.cond(
+                                        LoginState.checkout_locked & (LoginState.checkout_id > 0),
+                                        "Verificar pagamento",
+                                        "Gerar pagamento",
+                                    ),
                                 ),
                                 on_click=LoginState.finalize_sale,
-                                loading=LoginState.is_finalizing_sale,
-                                disabled=LoginState.is_finalizing_sale
+                                loading=LoginState.is_finalizing_sale | LoginState.is_checking_payment,
+                                disabled=LoginState.is_finalizing_sale | LoginState.is_checking_payment
+                                | ((~LoginState.checkout_recovery_ready | LoginState.is_loading_checkouts)
+                                   & ~(LoginState.checkout_locked & (LoginState.checkout_id > 0)))
                                 | (LoginState.cart.length() == 0),
                                 width="100%",
-                                background="#16a34a",
+                                background="#15803d",
                                 color="white",
                             ),
                             width="100%",
                             flex_wrap="wrap",
+                        ),
+                        rx.cond(
+                            LoginState.checkout_locked,
+                            rx.vstack(
+                                rx.text(LoginState.checkout_message, role="status", color="#334155"),
+                                rx.text("Total do pedido no Xano: R$ ", LoginState.checkout_total,
+                                        font_weight="700", color="#334155"),
+                                rx.cond(
+                                    LoginState.checkout_url != "",
+                                    rx.link("Abrir pagamento no Asaas", href=LoginState.checkout_url,
+                                            is_external=True, color="#15803d", font_weight="700"),
+                                    rx.fragment(),
+                                ),
+                                rx.button("Verificar pagamento", on_click=LoginState.check_payment,
+                                          loading=LoginState.is_checking_payment,
+                                          disabled=LoginState.is_finalizing_sale | LoginState.is_checking_payment,
+                                          variant="outline", width="100%"),
+                                width="100%", align_items="stretch", spacing="2",
+                            ),
+                            rx.fragment(),
                         ),
                         width="100%",
                         spacing="3",
@@ -4184,7 +4883,7 @@ def sales_page() -> rx.Component:
                             ),
                             rx.dialog.description(
                                 f"Clientes cadastrados recebem {CUSTOMER_DISCOUNT_RATE}% de desconto no carrinho.",
-                                color="#64748b",
+                                color="#475569",
                                 font_size="0.9rem",
                             ),
                             align_items="flex-start",
@@ -4194,7 +4893,7 @@ def sales_page() -> rx.Component:
                             rx.button(
                                 rx.icon("x", size=18),
                                 variant="ghost",
-                                color="#64748b",
+                                color="#475569",
                                 aria_label="Fechar cadastro de cliente",
                             )
                         ),
@@ -4273,7 +4972,7 @@ def sales_page() -> rx.Component:
                             ),
                             on_click=LoginState.save_customer,
                             loading=LoginState.is_saving_customer,
-                            background="#16a34a",
+                            background="#15803d",
                             color="white",
                             height="44px",
                             padding="0 1.3rem",
@@ -4341,13 +5040,13 @@ def dashboard_page() -> rx.Component:
                 margin_bottom="0.2rem",
             ),
             rx.text(
-                value,
+                rx.cond(LoginState.is_loading_overview, "Carregando…", rx.cond(LoginState.overview_updated_at != "", value, "—")),
                 color="#101828",
                 font_size="2.1rem",
                 font_weight="800",
             ),
             rx.text(
-                subtitle,
+                rx.cond(LoginState.overview_updated_at != "", subtitle, "Aguardando atualização"),
                 color="#5f6f7b",
                 font_size="0.92rem",
             ),
@@ -4390,8 +5089,8 @@ def dashboard_page() -> rx.Component:
             margin_bottom="0.7rem",
         )
 
-    def action_card(title: str, subtitle: str, icon_name: str, bg: str) -> rx.Component:
-        return rx.vstack(
+    def action_card(title: str, subtitle: str, icon_name: str, bg: str, route: str) -> rx.Component:
+        return rx.link(rx.vstack(
             rx.box(
                 rx.icon(icon_name, size=26, color="#1d2736"),
                 width="44px",
@@ -4413,14 +5112,16 @@ def dashboard_page() -> rx.Component:
             justify="center",
             align_items="center",
             spacing="2",
-        )
+        ), href=route, width="100%", text_decoration="none",
+           border_radius="16px", _hover={"filter": "brightness(0.97)"})
 
     return rx.box(
+        management_mobile_navigation("overview"),
         rx.hstack(
             rx.box(
                 rx.vstack(
                     rx.box(
-                        logo("138px"),
+                        rx.vstack(logo("138px"), shop_brand_name(), width='100%', spacing='2', align='center'),
                         width="100%",
                         min_height="150px",
                         display="flex",
@@ -4452,8 +5153,8 @@ def dashboard_page() -> rx.Component:
                         width="100%",
                         text_decoration="none",
                     ),
-                    sidebar_item("Funcionários", "users"),
-                    sidebar_item("Configurações", "settings"),
+                    rx.cond(LoginState.staff_role == 'administrador', rx.link(sidebar_item("Funcionários", "users"), href='/funcionarios', width='100%', text_decoration='none')),
+                    rx.link(sidebar_item("Configurações", "settings"), href='/configuracoes', width='100%', text_decoration='none'),
                     rx.spacer(),
                     rx.hstack(
                         rx.avatar(
@@ -4487,7 +5188,13 @@ def dashboard_page() -> rx.Component:
                 ),
                 width="280px",
                 min_width="280px",
-                min_height="100vh",
+                height="100dvh",
+                position="sticky",
+                top="0",
+                align_self="flex-start",
+                flex_shrink="0",
+                display=["none", "none", "block"],
+                overflow_y="auto",
                 background="linear-gradient(180deg, rgba(10,20,36,1), rgba(18,38,58,1))",
                 border_right="1px solid rgba(255,255,255,0.08)",
             ),
@@ -4506,7 +5213,7 @@ def dashboard_page() -> rx.Component:
                             rx.button(
                                 rx.icon("plus", size=16, color="white"),
                                 rx.text("Nova Venda", color="white", font_weight="700"),
-                                background="linear-gradient(90deg, #17b26a, #16a34a)",
+                                background="linear-gradient(90deg, #166534, #15803d)",
                                 border_radius="12px",
                                 padding="0.9rem 1.3rem",
                                 border="none",
@@ -4519,26 +5226,42 @@ def dashboard_page() -> rx.Component:
                         width="100%",
                         align_items="center",
                         margin_bottom="1.5rem",
+                        flex_wrap="wrap",
+                        gap="1rem",
                     ),
                     rx.hstack(
-                        stat_card("Vendas Hoje", "R$ 0,00", "0 Vendas Realizadas", True),
-                        stat_card("Esta Semana", "R$ 0,00", "Acumulado dos 7 dias"),
+                        stat_card("Vendas Hoje", LoginState.overview_today, LoginState.overview_count, True),
+                        stat_card("Esta Semana", LoginState.overview_week, "Últimos 7 dias, incluindo hoje"),
                         width="100%",
+                        flex_direction=["column", "column", "row"],
                         spacing="2",
                     ),
                     rx.hstack(
-                        stat_card("Este Mês", "R$ 0,00", "Meta mensal atingida em 0%"),
-                        stat_card("Itens Estoque", "0", "0 produtos cadastrados"),
+                        stat_card("Este Mês", LoginState.overview_month, "Vendas registradas neste mês"),
+                        stat_card("Itens Estoque", LoginState.overview_stock, LoginState.overview_products),
                         width="100%",
+                        flex_direction=["column", "column", "row"],
                         spacing="2",
                     ),
                     rx.hstack(
                         rx.vstack(
-                            rx.text("Vendas por Categorias", color="#1f2c39", font_size="1.2rem", font_weight="700"),
-                            category_row("Medicamentos", "R$ 0,00", "#22c55e", 0),
-                            category_row("Antibióticos", "R$ 0,00", "#ef4444", 0),
-                            category_row("Proteínas e Suplementos", "R$ 0,00", "#3b82f6", 0),
-                            category_row("Primeiros Socorros", "R$ 0,00", "#f59e0b", 0),
+                            rx.hstack(
+                                rx.text("Últimas vendas", color="#1f2c39", font_size="1.2rem", font_weight="700"),
+                                rx.spacer(),
+                                rx.button("Atualizar", on_click=LoginState.load_dashboard, loading=LoginState.is_loading_overview, disabled=LoginState.is_loading_overview, variant="outline"),
+                                width="100%",
+                                flex_wrap="wrap",
+                            ),
+                            rx.cond(LoginState.overview_updated_at != "", rx.text("Atualizado em ", LoginState.overview_updated_at, color="#475569", font_size="0.85rem")),
+                            rx.cond(LoginState.overview_error != "", rx.text(LoginState.overview_error, color="#b91c1c", role="alert")),
+                            rx.cond(LoginState.is_loading_overview, rx.text("Consultando vendas e estoque…", role="status", color="#475569")),
+                            rx.foreach(LoginState.overview_rows, lambda sale: rx.vstack(
+                                rx.hstack(rx.text("Venda #", sale["id"], font_weight="700"), rx.spacer(), rx.text(sale["total"], font_weight="700"), width="100%"),
+                                rx.text(sale["items"], font_size="0.92rem"),
+                                rx.text(sale["date"], " · ", sale["method"], color="#475569", font_size="0.82rem"),
+                                width="100%", align_items="stretch", padding_y="0.75rem", border_bottom="1px solid #e5e7eb", color="#34485b",
+                            )),
+                            rx.cond((LoginState.overview_rows.length() == 0) & ~LoginState.is_loading_overview & (LoginState.overview_error == "") & (LoginState.overview_updated_at != ""), rx.text("Nenhuma venda registrada ainda. Comece em Nova Venda.", color="#475569")),
                             width="100%",
                             padding="1.3rem 1.4rem",
                             background="rgba(255,255,255,0.84)",
@@ -4547,12 +5270,11 @@ def dashboard_page() -> rx.Component:
                             box_shadow="0 12px 28px rgba(15, 23, 42, 0.05)",
                         ),
                         rx.vstack(
-                            rx.text("Modificações Rápidas", color="#1f2c39", font_size="1.2rem", font_weight="700"),
+                            rx.text("Acessos rápidos", color="#1f2c39", font_size="1.2rem", font_weight="700"),
                             rx.grid(
-                                action_card("Promoções", "Ajustar promoções", "tag", "rgba(239,246,255,0.9)"),
-                                action_card("Alterar Horário", "Ajustar expediente de hoje", "clock", "rgba(244,240,229,0.9)"),
-                                action_card("Avisos", "Enviar aviso aos clientes", "bell", "rgba(250,245,235,0.9)"),
-                                action_card("Pausar Loja", "Interromper vendas", "pause", "rgba(254,242,242,0.9)"),
+                                action_card("Vendas", "Consultar vendas e pagamentos", "shopping-cart", "#eff6ff", "/vendas"),
+                                action_card("Estoque", "Consultar e gerenciar produtos", "boxes", "#f0fdf4", "/estoque"),
+                                action_card("Categorias", "Organizar o catálogo", "tag", "#fffbeb", "/categorias"),
                                 columns="2",
                                 gap="2",
                                 width="100%",
@@ -4566,13 +5288,16 @@ def dashboard_page() -> rx.Component:
                             spacing="2",
                         ),
                         width="100%",
+                        flex_direction=["column", "column", "row"],
+                        align_items="stretch",
                         spacing="2",
                     ),
                     width="100%",
-                    padding="2.2rem 2rem 2.5rem",
+                    padding=["1rem", "1.5rem", "2.2rem 2rem 2.5rem"],
                     spacing="2",
                 ),
                 width="100%",
+                min_width="0",
                 min_height="100vh",
                 background="#f3f4f6",
             ),
@@ -4586,12 +5311,15 @@ def dashboard_page() -> rx.Component:
     )
 
 
-app = rx.App()
+app = rx.App(
+    stylesheets=["/forms.css"],
+    api_transformer=sessions.api_transformer,
+)
 app.add_page(
     login_page,
     route="/",
     title="Entrar · DROGA-NONIMO",
-    on_load=LoginState.clear_login_message,
+    on_load=LoginState.open_login,
 )
 app.add_page(
     register_page,
@@ -4621,13 +5349,13 @@ app.add_page(
     dashboard_page,
     route="/dashboard",
     title="Painel · DROGA-NONIMO",
-    on_load=LoginState.require_login,
+    on_load=[LoginState.require_login, LoginState.load_dashboard],
 )
 app.add_page(
     stock_page,
     route="/estoque",
     title="Estoque · DROGA-NONIMO",
-    on_load=LoginState.load_stock,
+    on_load=[LoginState.require_login, LoginState.load_stock],
 )
 app.add_page(
     categories_page,
@@ -4643,5 +5371,11 @@ app.add_page(
     sales_page,
     route="/vendas",
     title="Vendas · DROGA-NONIMO",
-    on_load=LoginState.load_sales,
+    on_load=[LoginState.require_login, LoginState.load_sales],
 )
+
+from farmacia.admin_state import AdministrationState
+from farmacia.admin_pages import employees_page, settings_page
+
+app.add_page(employees_page, route='/funcionarios', title='Funcionários · DROGA-NONIMO', on_load=AdministrationState.load_employees)
+app.add_page(settings_page, route='/configuracoes', title='Configurações · DROGA-NONIMO', on_load=AdministrationState.load_settings)

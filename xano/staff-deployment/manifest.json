@@ -1,0 +1,252 @@
+{
+  "baseline": "C:\\Users\\Renato\\Desktop\\Projeto_Farmacia\\.staff-baseline",
+  "guarded": [
+    {
+      "file": "api/farmacia/admin/pagamentos/auditoria_GET.xs",
+      "route": "admin/pagamentos/auditoria",
+      "verb": "GET",
+      "admin": true,
+      "retired": false
+    },
+    {
+      "file": "api/farmacia/admin/pagamentos/conciliar_GET.xs",
+      "route": "admin/pagamentos/conciliar",
+      "verb": "GET",
+      "admin": true,
+      "retired": false
+    },
+    {
+      "file": "api/farmacia/admin/pagamentos/estornar_POST.xs",
+      "route": "admin/pagamentos/estornar",
+      "verb": "POST",
+      "admin": true,
+      "retired": false
+    },
+    {
+      "file": "api/farmacia/admin/pagamentos/estornos/conciliar_POST.xs",
+      "route": "admin/pagamentos/estornos/conciliar",
+      "verb": "POST",
+      "admin": true,
+      "retired": false
+    },
+    {
+      "file": "api/farmacia/admin/pagamentos_GET.xs",
+      "route": "admin/pagamentos",
+      "verb": "GET",
+      "admin": true,
+      "retired": false
+    },
+    {
+      "file": "api/farmacia/categoria/categoria_id_DELETE.xs",
+      "route": "categoria/{categoria_id}",
+      "verb": "DELETE",
+      "admin": true,
+      "retired": false
+    },
+    {
+      "file": "api/farmacia/categoria/categoria_id_GET.xs",
+      "route": "categoria/{categoria_id}",
+      "verb": "GET",
+      "admin": false,
+      "retired": false
+    },
+    {
+      "file": "api/farmacia/categoria/categoria_id_PATCH.xs",
+      "route": "categoria/{categoria_id}",
+      "verb": "PATCH",
+      "admin": true,
+      "retired": false
+    },
+    {
+      "file": "api/farmacia/categoria_GET.xs",
+      "route": "categoria",
+      "verb": "GET",
+      "admin": false,
+      "retired": false
+    },
+    {
+      "file": "api/farmacia/categoria_POST.xs",
+      "route": "categoria",
+      "verb": "POST",
+      "admin": true,
+      "retired": false
+    },
+    {
+      "file": "api/farmacia/cliente_GET.xs",
+      "route": "cliente",
+      "verb": "GET",
+      "admin": false,
+      "retired": false
+    },
+    {
+      "file": "api/farmacia/cliente_POST.xs",
+      "route": "cliente",
+      "verb": "POST",
+      "admin": false,
+      "retired": false
+    },
+    {
+      "file": "api/farmacia/item_venda_POST.xs",
+      "route": "item_venda",
+      "verb": "POST",
+      "admin": false,
+      "retired": true
+    },
+    {
+      "file": "api/farmacia/produto/produto_id_DELETE.xs",
+      "route": "produto/{produto_id}",
+      "verb": "DELETE",
+      "admin": true,
+      "retired": false
+    },
+    {
+      "file": "api/farmacia/produto/produto_id_GET.xs",
+      "route": "produto/{produto_id}",
+      "verb": "GET",
+      "admin": false,
+      "retired": false
+    },
+    {
+      "file": "api/farmacia/produto/produto_id_PATCH.xs",
+      "route": "produto/{produto_id}",
+      "verb": "PATCH",
+      "admin": true,
+      "retired": false
+    },
+    {
+      "file": "api/farmacia/produto/produto_id_PUT.xs",
+      "route": "produto/{produto_id}",
+      "verb": "PUT",
+      "admin": true,
+      "retired": false
+    },
+    {
+      "file": "api/farmacia/produto_GET.xs",
+      "route": "produto",
+      "verb": "GET",
+      "admin": false,
+      "retired": false
+    },
+    {
+      "file": "api/farmacia/produto_POST.xs",
+      "route": "produto",
+      "verb": "POST",
+      "admin": true,
+      "retired": false
+    },
+    {
+      "file": "api/farmacia/venda/checkout/cancelar_POST.xs",
+      "route": "venda/checkout/cancelar",
+      "verb": "POST",
+      "admin": false,
+      "retired": false
+    },
+    {
+      "file": "api/farmacia/venda/checkout/conciliar_fatura_POST.xs",
+      "route": "venda/checkout/conciliar_fatura",
+      "verb": "POST",
+      "admin": false,
+      "retired": false
+    },
+    {
+      "file": "api/farmacia/venda/checkout/eventos_GET.xs",
+      "route": "venda/checkout/eventos",
+      "verb": "GET",
+      "admin": false,
+      "retired": false
+    },
+    {
+      "file": "api/farmacia/venda/checkout_GET.xs",
+      "route": "venda/checkout",
+      "verb": "GET",
+      "admin": false,
+      "retired": false
+    },
+    {
+      "file": "api/farmacia/venda/checkout_POST.xs",
+      "route": "venda/checkout",
+      "verb": "POST",
+      "admin": false,
+      "retired": false
+    },
+    {
+      "file": "api/farmacia/venda/finalizar_POST.xs",
+      "route": "venda/finalizar",
+      "verb": "POST",
+      "admin": false,
+      "retired": true
+    },
+    {
+      "file": "api/farmacia/venda_GET.xs",
+      "route": "venda",
+      "verb": "GET",
+      "admin": false,
+      "retired": false
+    },
+    {
+      "file": "api/farmacia/venda_POST.xs",
+      "route": "venda",
+      "verb": "POST",
+      "admin": false,
+      "retired": true
+    }
+  ],
+  "files": [
+    "table/user.xs",
+    "table/staff_lock.xs",
+    "table/configuracao_loja.xs",
+    "function/staff/authorize.xs",
+    "api/farmacia/admin/pagamentos/auditoria_GET.xs",
+    "api/farmacia/admin/pagamentos/conciliar_GET.xs",
+    "api/farmacia/admin/pagamentos/estornar_POST.xs",
+    "api/farmacia/admin/pagamentos/estornos/conciliar_POST.xs",
+    "api/farmacia/admin/pagamentos_GET.xs",
+    "api/farmacia/categoria/categoria_id_DELETE.xs",
+    "api/farmacia/categoria/categoria_id_GET.xs",
+    "api/farmacia/categoria/categoria_id_PATCH.xs",
+    "api/farmacia/categoria_GET.xs",
+    "api/farmacia/categoria_POST.xs",
+    "api/farmacia/cliente_GET.xs",
+    "api/farmacia/cliente_POST.xs",
+    "api/farmacia/item_venda_POST.xs",
+    "api/farmacia/produto/produto_id_DELETE.xs",
+    "api/farmacia/produto/produto_id_GET.xs",
+    "api/farmacia/produto/produto_id_PATCH.xs",
+    "api/farmacia/produto/produto_id_PUT.xs",
+    "api/farmacia/produto_GET.xs",
+    "api/farmacia/produto_POST.xs",
+    "api/farmacia/venda/checkout/cancelar_POST.xs",
+    "api/farmacia/venda/checkout/conciliar_fatura_POST.xs",
+    "api/farmacia/venda/checkout/eventos_GET.xs",
+    "api/farmacia/venda/checkout_GET.xs",
+    "api/farmacia/venda/checkout_POST.xs",
+    "api/farmacia/venda/finalizar_POST.xs",
+    "api/farmacia/venda_GET.xs",
+    "api/farmacia/venda_POST.xs",
+    "api/authentication/auth/login_POST.xs",
+    "api/authentication/auth/me_GET.xs",
+    "api/authentication/auth/signup_POST.xs",
+    "api/authentication/reset/magic_link_login_POST.xs",
+    "api/authentication/reset/update_password_POST.xs",
+    "api/event_logs/logs/user/my_events_GET.xs",
+    "api/farmacia/me_GET.xs",
+    "api/farmacia/admin/funcionarios_GET.xs",
+    "api/farmacia/admin/funcionarios/funcionario_id_PATCH.xs",
+    "api/farmacia/me_PATCH.xs",
+    "api/farmacia/admin/funcionarios_POST.xs",
+    "api/farmacia/admin/configuracoes/loja_GET.xs",
+    "api/farmacia/admin/configuracoes/loja_PATCH.xs",
+    "api/farmacia/admin/configuracoes/integracoes_GET.xs",
+    "function/staff/bootstrap.xs"
+  ],
+  "new_endpoints": [
+    "/me",
+    "/admin/funcionarios",
+    "/admin/funcionarios/{funcionario_id}",
+    "/admin/configuracoes/loja",
+    "/admin/configuracoes/integracoes"
+  ],
+  "records_imported": false,
+  "environment_imported": false,
+  "bootstrap_auto_run": false
+}

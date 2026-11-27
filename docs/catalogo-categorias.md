@@ -1,5 +1,13 @@
 # Catálogo de categorias e atalhos de busca
 
+## Classificação farmacêutica — 26/11/2026
+
+Tipo de medicamento, conservação, lista de controle e tipo de receita são
+atributos separados da categoria comercial. Os novos campos e filtros estão
+implementados localmente; a publicação farmacêutica encontrou bloqueio remoto
+na tabela de produtos. Consulte [escopo, validação e pendências](./classificacao-medicamentos.md)
+antes de usar esse cadastro operacionalmente.
+
 O catálogo hierárquico é persistido no Xano e exibido na tela protegida
 **Categorias** (`/categorias`). As páginas de **Gestão de Estoque** e
 **Vendas** também permitem filtrar produtos pela categoria associada. A

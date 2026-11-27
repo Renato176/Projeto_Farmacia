@@ -1,0 +1,142 @@
+{
+  "task_id": "task05",
+  "task": "Recuperacao financeira apos encerramento completo do navegador e servidor",
+  "date": "2026-11-26",
+  "status": "local_defects_fixed_remote_proof_pending",
+  "homologated": false,
+  "scope": "Local fixes and regressions verified by coordinator on 2026-11-27; no financial remote execution. Initial offline diagnosis preserved separately.",
+  "sources": [
+    "AGENTS.md",
+    "openspec/changes/archive/2026-11-27-asaas-checkout-homologacao/tasks.md",
+    "docs/evidencias/sessoes-2026-11-26/verificacao.json",
+    "docs/homologacao-asaas-2026-11-16.md",
+    "docs/operacao-pagamentos.md",
+    "docs/evidencias/agentes-checkout-2026-11-26/task-02-credito.json",
+    "farmacia/farmacia.py",
+    "farmacia/payments.py",
+    "xano/api/checkout_get.xs",
+    "xano/api/checkout_post.xs",
+    "xano/staff-deployment/api/farmacia/venda/checkout_GET.xs",
+    "xano/table/pagamento_checkout.xs"
+  ],
+  "historical_evidence_boundary": {
+    "sessions": "JSON de sessoes registra novo contexto e reinicio completo restaurando login. Conforme tasks.md e escopo informado pelo usuario, backend ficticio; nao demonstra pedido, reserva, pagamento, venda ou itens reais.",
+    "order_45": "Historico registra recuperacao do mesmo pedido/chave/link em nova aba e interrupcao de WebSocket. Nao houve encerramento completo do navegador/servidor nessa prova. Pedido foi depois cancelado com evento 32; nao reutilizar nem reabrir.",
+    "order_42": "Expirado com evento 31 e reserva liberada; nao reutilizar nem reabrir.",
+    "order_41": "Pagamento historico por CREDIT_CARD identificado posteriormente; nao comprova retomada visual, itens e estoque apos reinicio completo. Nao alterar.",
+    "current_remote_state": "Nao consultado nesta etapa; estados historicos nao sao afirmacoes sobre o estado remoto atual."
+  },
+  "proven_local_bugs": [
+    {
+      "id": "REC-01",
+      "finding": "Falha da descoberta de pedidos fica invisivel e permite uma nova tentativa com chave diferente apos perda do processo.",
+      "locations": [
+        "farmacia/farmacia.py:177",
+        "farmacia/farmacia.py:1708",
+        "farmacia/farmacia.py:1800"
+      ],
+      "reproduction": "Estado novo inicia sem checkout_id/chave/lista. GET simulado falha com erro de transporte em _load_checkouts; excecao e apenas registrada em log, sem sales_error nem checkout_message. Ao montar o mesmo carrinho e finalizar, finalize_sale envia POST com novo UUID porque checkout_locked continua falso.",
+      "impact": "Se a criacao anterior chegou ao Xano e sua resposta se perdeu antes do encerramento, o operador pode emitir outro pedido/reservar novamente. Unicidade de idempotency_key no Xano protege apenas o reenvio da mesma chave. O teste prova permissao e envio do segundo POST local; nao afirma que duas cobrancas remotas foram criadas.",
+      "tests": [
+        "test_recovery_query_failure_must_be_visible_to_operator",
+        "test_unknown_remote_orders_must_block_fresh_charge_after_restart"
+      ],
+      "required_change_for_root": "Representar descoberta financeira incompleta de forma visivel e impedir nova emissao nesse estado ate reconciliar pedidos do operador; revisar a recuperacao da intencao/chave apos perda do processo sem armazenar credenciais no cliente.",
+      "fixed": true,
+      "fix_verified_locally": true
+    },
+    {
+      "id": "REC-02",
+      "finding": "Pagamento confirmado durante a retomada perde a confirmacao especifica na interface.",
+      "locations": [
+        "farmacia/farmacia.py:1803",
+        "farmacia/farmacia.py:1856"
+      ],
+      "reproduction": "Lista contem pedido 501 pending. Antes de clicar recuperar, webhook simulado torna o pedido paid com venda_id=701. resume_checkout recebe paid, recarrega lista que exclui paid e mostra apenas 'Esse pagamento ja foi encerrado. Consulte o historico.'. Nao exibe confirmacao com pedido/venda; sales_notice permanece vazio.",
+      "impact": "O pedido pago desaparece da lista de retomada e o operador precisa identificar a venda no historico. Essa corrida nao recria cobranca por si mesma; e uma lacuna de recuperacao/confirmacao, nao prova de perda contabil.",
+      "test": "test_payment_confirmed_between_list_and_resume_must_show_confirmation",
+      "required_change_for_root": "Tratar paid validado durante resume_checkout com confirmacao identificada do pedido e venda, preservando a protecao contra apagar outro carrinho. Definir apresentacao dos pagamentos concluidos durante a ausencia do operador.",
+      "fixed": true,
+      "fix_verified_locally": true
+    }
+  ],
+  "local_verification": {
+    "date": "2026-11-27",
+    "python_suite_passed": 113,
+    "expected_failures": 0,
+    "unexpected_failures": 0,
+    "reflex_compile_dry": "passed",
+    "memory_available_mb_before_compile": 906,
+    "limitations": "Unit and handler integration; financial recovery with actual provider remains pending."
+  },
+  "safe_real_proof_sequence_for_root": [
+    {
+      "stage": "baseline_and_single_attempt",
+      "action": "Sob lease exclusivo root para browser/Xano/processo, selecionar operador aprovado e fixture Sandbox nova explicitamente autorizada ou compartilhar uma unica tentativa nova com task01/task02 por acordo root. Antes de criar, registrar estoque S, quantidade q e conjuntos/contagens de pedidos, vendas e itens. Emitir uma unica tentativa e registrar de resposta/GET autorizado pedido P, chave K, referencia R, ID Asaas A, link, cotacao, reserva e saldo S-q. Nenhum segredo no JSON.",
+      "stop_condition": "Resposta de criacao incerta exige descoberta por K/R e leitura no provedor; nao gerar nova chave, recriar cobranca nem usar pedidos historicos."
+    },
+    {
+      "stage": "complete_shutdown",
+      "action": "Root registra horarios e PIDs, encerra por completo navegador/contextos e processo servidor da aplicacao, confirma saida dos processos e inicia o mesmo ambiente com operacoes limitadas por timeout. Preservar apenas o mecanismo autorizado de sessao do usuario; nao exportar tokens. Xano/Asaas permanecem como armazenamento e provedor reais; nao afirmar interrupcao deles.",
+      "stop_condition": "Sem memoria suficiente medida ou sem coordenacao para reiniciar, adiar esta etapa; teste de aba/WebSocket nao e substituto."
+    },
+    {
+      "stage": "recover_before_payment",
+      "action": "Reabrir navegador e restaurar login ou autenticar o mesmo operador aprovado. Consultar lista paginada e recuperar P. Comparar P/K/A/link/itens/centavos com baseline, reserva ainda unica e estoque S-q. Capturar que retomada e verificar pagamento nao fizeram POST de criacao nem outro pedido para a tentativa.",
+      "stop_condition": "Falha da listagem, creating/uncertain, mudanca de ID/valor ou expiracao durante reinicio exige leitura/conferencia root; nao pagar de novo, criar outra tentativa ou liberar reserva manualmente."
+    },
+    {
+      "stage": "one_real_payment_and_recovery",
+      "action": "Com P ainda valido e root coordenando task do metodo, concluir uma unica vez o pagamento Sandbox no link original; contato proprio/autorizado e desafio humano se exigidos. Confirmar evento real autenticado/processado associado a A/P e valor exato. Consultar mesmo P ate paid com venda_id V. Se desejar cobrir pagamento confirmado durante ausencia, executar segundo encerramento completo autorizado apos a unica submissao, antes da confirmacao visual; na volta localizar V sem nova emissao.",
+      "stop_condition": "Sucesso no retorno do navegador, status de login ou HTTP de criacao nao bastam. Timeout apos submissao leva a consulta, nunca novo pagamento."
+    },
+    {
+      "stage": "financial_invariants",
+      "action": "Comparar conjuntos anteriores/posteriores: exatamente um pedido P e uma cobranca A vinculados a tentativa K/R; exatamente uma venda V e os itens da cotacao, total em centavos igual; estoque permanece S-q apos confirmacao, estoque_reservado consumido; nenhum segundo decremento ou liberacao. Repetir apenas GET/verificar pagamento e nova leitura depois do reinicio, preservando IDs e contagens. Registrar evento, horarios e prova visual sanitizada.",
+      "stop_condition": "Sem acesso autorizado a pedidos/reserva/provedor/eventos/venda/itens/estoque ou com divergencia, manter homologated=false. Nao reenviar evento, cancelar, estornar, editar estoque ou modificar pedidos existentes nesta task."
+    }
+  ],
+  "remote_dependencies": {
+    "coordination": "Root precisa autorizar e serializar browser, Xano, reinicio do servidor e a unica fixture/tentativa nova entre tasks; nada remoto executado por esta responsabilidade.",
+    "access": "Mesmo operador aprovado ativo apos novo login; conta historica 52 nao deve ser presumida autorizada. Leitura financeira autorizada no backend e provedor necessaria para correlacionar reserva, itens e venda.",
+    "payment": "Metodo Sandbox realmente disponivel e conclusao coordenada com task01/task02/task03; login ficticio nao satisfaz. Nao reutilizar pedido 40/41/42/45 nem solicitar outra cobranca para resolver incerteza.",
+    "resource": "Reinicio/browser dependem de janela root e memoria medida; esta etapa local nao abriu processos pesados."
+  },
+  "changed_files": [
+    "farmacia/farmacia.py",
+    "tests/test_task05_recovery.py",
+    "tests/test_task05_session_reset.py",
+    "tests/test_sales_state.py",
+    "docs/evidencias/agentes-checkout-2026-11-26/task-05-recuperacao.json"
+  ],
+  "shared_checklist_changed": false,
+  "production_code_changed": true,
+  "initial_diagnosis": {
+    "status": "local_defects_reproduced_remote_proof_pending",
+    "scope": "Leitura local e execucao leve dos corpos reais de seis handlers extraidos por AST. Sem importar Reflex, rede, Xano, browser, servidor, build ou alteracao de codigo compartilhado. Nenhum pedido existente alterado, nenhuma cobranca criada e nenhum token real lido ou persistido.",
+    "local_verification": {
+      "file": "tests/test_task05_recovery.py",
+      "command": ".venv/Scripts/python.exe -B -m unittest discover -s tests -p test_task05_recovery.py -v",
+      "exit_code": 0,
+      "tests": 6,
+      "passed": 3,
+      "expected_failures": 3,
+      "unexpected_failures": 0,
+      "duration_seconds": 0.405,
+      "interpretation": "OK expected failures=3 documenta defeitos ainda presentes, nao seis criterios financeiros aprovados. Remover expectedFailure quando root corrigir e exigir sucesso das assercoes.",
+      "passed_behaviors": [
+        "Estado novo retoma mesmo pedido e finalizar consulta pelo ID sem POST de criacao.",
+        "Recuperar outro pedido nao apaga carrinho existente nem consulta o transporte.",
+        "Consultar pedido pago conclui uma vez; segunda consulta nao cria pagamento."
+      ],
+      "limitations": "Dependencias e transporte simulados; decoradores removidos via AST. Sem serializacao Reflex, browser, processo servidor, transacoes Xano ou evento Asaas real. Nao comprova restart ou invariantes remotas de estoque/venda.",
+      "memory": "Usuario informou 706 MB disponiveis; execucao restrita a biblioteca padrao sem importar app/Reflex. Tentativa de leitura Win32_OperatingSystem via CIM recebeu acesso negado; memoria livre nao medida nem alegada como causa de falha."
+    }
+  },
+  "resolution": [
+    "Unknown or failed discovery blocks new checkout and displays retry action; retry only performs GET.",
+    "Known checkout can still be queried; current order/key/cart survive retry.",
+    "Session and identity transitions reset recovery readiness.",
+    "Payment completed during resume displays order and sale confirmation and reloads catalog/history without clearing another cart."
+  ]
+}

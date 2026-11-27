@@ -1,0 +1,200 @@
+{
+  "task": "07-estorno-total",
+  "recorded_at": "2026-11-27T13:30:24.340218+00:00",
+  "scope": "Revisão exclusivamente local de estorno total, conciliação da operação e acumulado, sem reposição automática de estoque",
+  "status": "defects_published_financial_homologation_open",
+  "complete": false,
+  "checklist_marked": false,
+  "current_remote_state_confirmed": false,
+  "remote_requests_executed": 0,
+  "rootlease": "Não solicitado nem concedido nesta execução; nenhuma rede, Xano remoto, navegador ou build executado",
+  "restrictions_observed": {
+    "order_40_queried": false,
+    "order_40_refund_requested": false,
+    "new_financial_operation_executed": false,
+    "emails_sent": false,
+    "secrets_changed": false,
+    "published": false,
+    "shared_application_sources_modified": true,
+    "existing_checklist_modified": false,
+    "local_fixture_only": true,
+    "synthetic_order_id": 700001,
+    "synthetic_payment_id": "pay_task07_local"
+  },
+  "sources_read": [
+    "../../../AGENTS.md",
+    "../../../.agents/skills/reflex-docs/SKILL.md",
+    "../../../.agents/skills/reflex-process-management/SKILL.md",
+    "../../../.agents/skills/setup-python-env/SKILL.md",
+    "../../../openspec/changes/archive/2026-11-27-asaas-checkout-homologacao/tasks.md",
+    "../../../openspec/specs/payments/spec.md",
+    "../../operacao-pagamentos.md",
+    "../../integracao-asaas.md",
+    "../../homologacao-asaas-2026-11-16.md",
+    "./README.md",
+    "./task-06-estorno-parcial.json",
+    "../../../xano/logic/refund_payment.js",
+    "../../../xano/logic/reconciliation.js",
+    "../../../xano/logic/checkout_event.js",
+    "../../../xano/api/refund_post.xs",
+    "../../../xano/api/refund_reconcile_post.xs",
+    "../../../xano/api/asaas_webhook_post.xs",
+    "../../../tests/test_refunds.cjs",
+    "../../../tests/test_reconciliation.cjs"
+  ],
+  "official_documentation": {
+    "network_consultation_performed": false,
+    "reason": "Rede proibida sem rootlease. Referências abaixo já constam na documentação local; não representam validação atual do contrato remoto.",
+    "existing_local_references": [
+      "https://docs.asaas.com/docs/estornos",
+      "https://docs.asaas.com/docs/o-que-pode-ser-testado"
+    ]
+  },
+  "history_boundary": {
+    "source": "./task-06-estorno-parcial.json",
+    "historical_pending_is_current_state": false,
+    "statement": "O PENDING de 16/11 do pedido 40 é histórico, sem confirmação atual. A consulta específica recusada da task06 não foi repetida. Esse pedido está excluído de todo procedimento proposto para task07."
+  },
+  "local_validation": {
+    "test_file": "../../../tests/test_task07_total_refund.cjs",
+    "command": "node --test tests/test_task07_total_refund.cjs tests/test_refunds.cjs tests/test_reconciliation.cjs",
+    "runtime": "Node v26.13.0",
+    "exit_code": 0,
+    "tests": 31,
+    "passed": 31,
+    "ordinary_failures": 0,
+    "todo_requirements_failing": 0,
+    "new_tests": 12,
+    "new_passed": 12,
+    "new_todo_requirements_failing": 0,
+    "interpretation": "31 local tests pass, including three mandatory regressions formerly TODO and two added ledger-contract tests. This is not remote financial homologation.",
+    "network_isolation": "VM sem fetch real: fetch global lança erro; todas as chamadas financeiras são substituídas por respostas sintéticas locais. Nenhum token real ou ambiente foi lido.",
+    "covered": [
+      "Solicitação total de 1000 centavos envia uma única chamada POST simulada e permanece pending mesmo se a resposta já contém DONE",
+      "Leitura posterior simulada confirma a operação exata DONE; acumulado 1000, pendente 0 e saldo 0",
+      "DONE de 200 + 300 e saldo estornado de 500 totalizam 1000; CANCELLED é excluído",
+      "PENDING bloqueia novo POST e valor acima do saldo acumulado é recusado antes do POST",
+      "REFUNDED sem DONE integral não constitui evidência de estorno total",
+      "Resposta perdida após POST mantém uncertain, sem repetição automática",
+      "Código canônico de refund está embutido nos dois endpoints locais e estes não escrevem produto/venda/item_venda/pagamento_checkout",
+      "Normalização de eventos de estorno retorna financial, que não entra nos ramos paid/canceled/expired do webhook",
+      "Invalid, duplicate and missing identities reject the entire ledger before aggregation; same date/value fallback collisions remain ambiguous.",
+      "DONE plus PENDING cannot exceed gross; cancelled values are excluded but identities still must be unique.",
+      "Malformed null/array/primitive entries, unknown status, nonfinite/fractional amounts and ambiguous identities cannot POST, complete an operation or expose fabricated cumulative totals.",
+      "The standalone refund and reconciliation ledger validators are asserted identical; embedding checks pass."
+    ],
+    "limits": [
+      "Não executa o interpretador Xano, persistência, concorrência de transações ou índices únicos remotos",
+      "Igualdade entre fontes e lambdas locais não comprova versão publicada",
+      "Inspeção da ausência de escrita de estoque e normalização do webhook não substitui comparação de estoque/venda real antes e depois",
+      "Dados de teste não comprovam aceitação atual pelo Asaas, processamento DONE real ou idempotência ponta a ponta"
+    ]
+  },
+  "confirmed_local_defects": [
+    {
+      "id": "TASK07-01",
+      "source": "../../../xano/logic/reconciliation.js:25",
+      "test": "task07 DEFECT-01 duplicate refund ID must not fabricate full cumulative refund",
+      "fixture": "Pagamento de 1000 centavos com duas cópias de {id: rf_duplicate, value: 5, status: DONE}",
+      "observed": "financial_status=refunded; estornado_centavos=1000; saldo_apos_estorno_centavos=0",
+      "expected": "Recusar acumulado ambíguo e manter revisão manual sem afirmar refunded",
+      "impact": "Uma única identidade repetida pode fabricar totalização. O result permanece manual_review, mas os valores e financial_status afirmam total indevido.",
+      "root_proposal": "Validar objetos e identidade única antes de somar DONE/PENDING, compartilhando regra de identidade com refund; não deduplicar silenciosamente uma resposta ambígua. Preservar revisão manual e regenerar lambdas afetadas após revisão do root.",
+      "resolved_locally": true,
+      "original_observed_is_historical": true,
+      "resolution": "Mandatory regression now passes; inspectRefundLedger validates objects, amounts, status, unique identity and cumulative DONE+PENDING before request/reconciliation/assessment."
+    },
+    {
+      "id": "TASK07-02",
+      "source": "../../../xano/logic/refund_payment.js:77",
+      "test": "task07 DEFECT-02 operation cannot complete when total refunds exceed gross",
+      "fixture": "Pagamento de 1000 centavos, operação ancorada rf_total DONE=1000 e outra entrada DONE=100",
+      "observed": "reconcileRefund retorna done enquanto assessPayment retorna refund_exceeds_payment para a mesma resposta",
+      "expected": "Operação permanece uncertain até resolver a inconsistência acumulada",
+      "impact": "O endpoint local transforma done em processed e passa a retornar o payload terminal sem nova leitura; uma inconsistência pode tornar-se conclusão interna durável.",
+      "root_proposal": "Antes de retornar done, validar o ledger completo (objetos, valores inteiros, estados, identidades e soma DONE+PENDING <= bruto), além da correlação da operação. Rejeitar evidência inconsistente sem finalizar auditoria.",
+      "resolved_locally": true,
+      "original_observed_is_historical": true,
+      "resolution": "Mandatory regression now passes; inspectRefundLedger validates objects, amounts, status, unique identity and cumulative DONE+PENDING before request/reconciliation/assessment."
+    },
+    {
+      "id": "TASK07-03",
+      "source": "../../../xano/logic/refund_payment.js:50",
+      "test": "task07 DEFECT-03 malformed refund entry must return a safe result without throwing",
+      "fixture": "Lookup retorna refunds=[null]",
+      "observed": "TypeError: Cannot read properties of null (reading 'value'); nenhum POST executado",
+      "expected": "Resultado failed/uncertain sanitizado, sem exceção não tratada",
+      "impact": "A solicitação falha fora do tratamento de exceção. Pelo fluxo local Xano, a operação já foi persistida como created/received antes da lambda; a falha pode impedir a atualização de auditoria e bloquear próximas solicitações. Persistência desse efeito não foi testada remotamente.",
+      "root_proposal": "Validar cada objeto antes de acessar campos em refund e conciliação acumulada; converter entrada inválida em resultado seguro. Não liberar operação incerta com nova chave; somente conciliar ou revisar.",
+      "resolved_locally": true,
+      "original_observed_is_historical": true,
+      "resolution": "Mandatory regression now passes; inspectRefundLedger validates objects, amounts, status, unique identity and cumulative DONE+PENDING before request/reconciliation/assessment."
+    }
+  ],
+  "root_change_proposal": {
+    "status": "published_and_definitions_verified",
+    "scope": "Validação comum de ledger e identidade em refund/reconciliation; atualizar os embeddings correspondentes; promover os três TODO a testes obrigatórios depois da correção",
+    "shared_sources_changed": [
+      "xano/logic/refund_payment.js",
+      "xano/logic/reconciliation.js",
+      "xano/api/refund_post.xs",
+      "xano/api/refund_reconcile_post.xs",
+      "xano/api/payments_admin_get.xs",
+      "xano/api/payments_reconcile_get.xs",
+      "xano/api/payments_audit_get.xs",
+      "tests/test_refunds.cjs",
+      "tests/test_reconciliation.cjs",
+      "tests/test_task07_total_refund.cjs"
+    ],
+    "deployment_authorized": true
+  },
+  "safe_financial_execution_criteria": [
+    "Obter rootlease explícito com operador, janela, ambiente Sandbox, endpoints, valores máximos e etapas permitidas antes de qualquer rede/Xano/browser/build. Lease não substitui autorização financeira do usuário.",
+    "Resolver/revisar os defeitos locais e confirmar pelo root a versão efetivamente publicada antes de usar resultados como critério de aceite.",
+    "Criar pagamento próprio novo e exclusivo da task07 com dados autorizados; confirmar pagamento no provedor e pedido paid com venda e itens únicos. Não usar pedido 40 nem sua cobrança, nem consultar seu estado.",
+    "Registrar baseline sanitizada do pedido, checkoutSession/externalReference/payment_id, total em centavos, venda/itens, produto, estoque e ausência de outra operação aberta ou disputa. Nunca gravar chaves, tokens ou dados de cartão.",
+    "Conferir associação única, ambiente e método aceito, bruto igual ao total e ledger sem duplicidade/ambiguidade. Exigir DONE acumulado conhecido; separar PENDING e excluir CANCELLED; bloquear qualquer nova solicitação enquanto houver operação created/pending/uncertain.",
+    "Para estorno total direto, solicitar exatamente o total em um pagamento novo sem estornos. Para comprovar acumulação, usar outro pagamento próprio novo, concluir e conciliar cada parcial separadamente, depois solicitar somente o saldo. Não lançar total bruto sobre parciais existentes.",
+    "Persistir uma operation_key única por intenção e executar um único POST autorizado. Mesmo HTTP 200/DONE no POST é apenas pending internamente; timeout/5xx/resultado incerto não autoriza reenvio ou nova chave.",
+    "Conciliar somente a operação criada para o novo pagamento e obter leitura posterior com identidade única, valor exato, provider DONE e operação interna done/processed. Se houver ambiguidade, parar e encaminhar ao root; não tentar produzir outro estorno.",
+    "Confirmar por conciliação acumulada independente DONE total igual ao bruto, PENDING zero, saldo zero, nenhum estorno duplicado e nenhum conflito com disputa. manual_review/financial_follow_up é esperado pelo contrato atual para refunded; não exigir matched como prova de DONE.",
+    "Comparar venda, itens e estoque antes/depois e após webhook financeiro/releitura autorizada: mesmos IDs e quantidades, nenhuma venda extra e nenhuma reposição automática. Devolução física de medicamento exige processo separado.",
+    "Usar chamadas limitadas com timeout e monitoramento; leituras podem respeitar Retry-After/429 sob política autorizada. Nunca repetir POST financeiro automaticamente; após interrupção inspecionar estado autorizado antes de decidir qualquer próxima ação.",
+    "Somente o root poderá encerrar o checklist com evidência real por operação e pagamento novo, horários e IDs sanitizados, DONE observado e invariantes de estoque/venda verificadas. Mocks, histórico parcial e proposta de correção não encerram a task07."
+  ],
+  "sha256_local_snapshot": {
+    "xano/logic/refund_payment.js": "C5C01192595256BE27F1DA32F464CACDE16045C3257BB717EE3B827B306FF57D",
+    "xano/logic/reconciliation.js": "10CFC5B931B9BC5A98993E717614D80B04A6377F647C9075EB3BBBCA7647304B",
+    "xano/api/refund_post.xs": "141AAD58591E042DD220A32D2CC650577A11601527EAD92935155CA18E37D0BA",
+    "xano/api/refund_reconcile_post.xs": "D13A3B6A764B412F194AAF12B6E1FFA936ACD4E5C9DC92A1F0DD33F18B3E38C1",
+    "xano/api/payments_admin_get.xs": "4BFA0A11E7754EB059B26DE12FBCF7EC953FDB0A77EFE239BDDA68139B098EBE",
+    "xano/api/payments_reconcile_get.xs": "89C6BDA6F9846E6B8C4E7EDE984BDEF4B4B117FBCD11C40DB24E4A43ED8ADFF3",
+    "xano/api/payments_audit_get.xs": "1C8B0D335C915DD0657A8525BF5C7E64596078D2A6EF47A0BFA8BBBD04E822C2",
+    "tests/test_refunds.cjs": "9D3F0E46D8E8BD758C10C83BC6BE18F1E0AB47912C1F9B1D56897C9CDDC44398",
+    "tests/test_reconciliation.cjs": "6ED8A0E01DAD36E7721F3EBEB559721258C758BFC018A4C015FB318F79A48E1E",
+    "tests/test_task07_total_refund.cjs": "D64283F773E514E21ECFFDB4C261DD298D409DA8741AC4381D943D72D2AC38A8"
+  },
+  "conclusion": "The three fixes were published by coordinator with user authorization on 2026-11-27. Five endpoints and eight lambdas verified against tested source; 63 other definitions unchanged. Real financial homologation remains open.",
+  "local_correction": {
+    "network_requests": 0,
+    "published": false,
+    "checklist_closed": false,
+    "embedding_method": "Only the affected reconciliation permission/assessment and refund request/reconcile code blocks were regenerated with sync_logic.embed; no whole bundle or checkout/medicine/staff guards regenerated.",
+    "test_fixture_change": "Existing synthetic refunds in positive reconciliation fixtures now have explicit unique IDs. Date-based fallback coverage remains. No live financial identifiers or secrets read.",
+    "compatibility_limit": "Responses without a unique valid refund ID or date/value fallback now require manual review instead of producing totals. Same day/value entries without IDs remain ambiguous by design.",
+    "diff_check_exit": 0
+  },
+  "initial_local_conclusion": "Three local defects fixed; 31 offline tests pass with zero TODO/failures. No remote request or publication. Real total-refund homologation remains open, requiring a new owned paid Sandbox fixture, subsequent DONE evidence and preserved sale/inventory invariants. The denied order 40 query was not repeated.",
+  "publication_by_coordinator": {
+    "authorized_by_user": true,
+    "date": "2026-11-27",
+    "evidence": "../publicacao-estornos-2026-11-27.json",
+    "http": 200,
+    "definitions": 5,
+    "verified_lambdas": 8,
+    "other_definitions_unchanged": 63,
+    "records_imported": false,
+    "environment_imported": false,
+    "financial_operations_executed": 0
+  }
+}

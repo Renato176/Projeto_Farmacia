@@ -12,33 +12,48 @@ Definir os comportamentos de autenticacao, cadastro e recuperacao de senha entre
 
 ### Requirement: Autenticar usuario
 
-O frontend MUST enviar `email` e `password` ao endpoint `POST /auth/login`. Em resposta HTTP `200`, MUST extrair `authToken` do objeto JSON, mante-lo em estado privado do servidor Reflex e redirecionar para `/splash`, que encaminha para `/dashboard`. Senhas e tokens MUST NOT ficar disponiveis como variaveis publicas de estado ou ser registrados em logs.
+O frontend MUST enviar e-mail e senha a `POST /auth/login` e manter o token
+somente no estado privado do servidor Reflex. Antes de abrir áreas operacionais,
+MUST consultar a identidade funcional no Xano. Somente funcionário ativo com
+permissão pode acessar o painel; o backend MUST validar o estado a cada operação.
+Senhas e tokens MUST NOT aparecer em estado público ou logs.
 
 #### Scenario: Login aceito
 
-- **GIVEN** que o usuario informou e-mail e senha
-- **WHEN** o Xano responder `200` com `authToken` nao vazio
-- **THEN** o frontend armazena o token em estado privado e abre `/splash`, que encaminha para `/dashboard`
+- **WHEN** o login é aceito e o Xano confirma vínculo funcional ativo
+- **THEN** a sessão segue para a área operacional autorizada
 
 #### Scenario: Login recusado ou indisponivel
 
-- **WHEN** o Xano rejeitar as credenciais, retornar uma resposta invalida ou a requisicao falhar
-- **THEN** o frontend exibe uma mensagem de erro e nao abre o painel
+- **WHEN** o Xano rejeita credenciais, retorna resposta inválida ou ocorre falha de rede
+- **THEN** o frontend informa o erro sem abrir o painel
+
+#### Scenario: Conta pendente ou inativa entra
+
+- **WHEN** as credenciais são aceitas, mas o vínculo não está ativo
+- **THEN** a interface informa a restrição e não abre o painel operacional
 
 ### Requirement: Cadastrar usuario
 
-O frontend MUST enviar `name`, `email` e `password` ao endpoint `POST /auth/signup`. Quando receber `200` ou `201` com `authToken` nao vazio, MUST manter o token privado e redirecionar para `/splash`, que encaminha para `/dashboard`.
+O cadastro público MUST receber nome, e-mail e senha sem aceitar campos de
+privilégio. O Xano MUST criar vínculo pendente sem conceder operação automática.
+O frontend MUST apresentar orientação de aprovação e MUST NOT encaminhar
+uma conta pendente ao dashboard como funcionário autorizado.
 
 #### Scenario: Cadastro aceito
 
-- **GIVEN** que nome, e-mail e senha foram informados
-- **WHEN** o Xano criar a conta e retornar um token valido
-- **THEN** o frontend autentica a sessao e abre `/splash`, que encaminha para `/dashboard`
+- **WHEN** uma pessoa cria uma conta por `POST /auth/signup`
+- **THEN** a conta fica pendente de aprovação e não recebe acesso operacional
 
 #### Scenario: Cadastro recusado ou indisponivel
 
-- **WHEN** o Xano rejeitar os dados ou a requisicao falhar
-- **THEN** o frontend exibe o erro e permanece no cadastro
+- **WHEN** o Xano rejeita o cadastro ou a requisição falha
+- **THEN** o frontend informa o erro e permanece no formulário sem conceder acesso
+
+#### Scenario: Tentativa de informar perfil administrador
+
+- **WHEN** o cadastro público inclui perfil ou estado privilegiado
+- **THEN** o backend recusa os campos e não concede o privilégio solicitado
 
 ### Requirement: Solicitar recuperacao de senha
 
@@ -67,13 +82,13 @@ A interface MUST exibir a mesma confirmacao neutra para qualquer resposta HTTP d
 
 ### Requirement: Validar magic link e redefinir senha
 
-O link de recuperacao deve abrir `/redefinir-senha` com `magic_token` e `email` na query string. Ao carregar essa rota, o frontend deve enviar esses valores ao endpoint publico `POST /reset/magic-link-login`. A resposta deve conter `authToken`, que deve permanecer em estado privado e ser usado como Bearer token em `POST /reset/update_password`. A redefinicao deve enviar ambos os campos `password` e `confirm_password`, conforme o contrato Xano.
-
-O frontend MUST validar o magic token antes de autorizar a redefinicao e manter o token de autenticacao em estado privado.
+O frontend MUST validar o magic token antes de autorizar a redefinicao, manter o authToken em estado privado e autenticar a atualizacao de senha conforme o contrato Xano.
 
 #### Scenario: Link valido
 
 - **GIVEN** que a URL contem `magic_token` e `email`
+- **AND** o link abre `/redefinir-senha` com esses valores na query string
+- **AND** o frontend envia esses valores a `POST /reset/magic-link-login`
 - **WHEN** o Xano validar o token e retornar `authToken`
 - **THEN** o frontend remove os parametros de uso unico da URL e exibe o formulario de redefinicao
 
@@ -89,6 +104,7 @@ O frontend MUST validar o magic token antes de autorizar a redefinicao e manter 
 
 #### Scenario: Redefinicao aceita
 
+- **GIVEN** que o frontend envia `password` e `confirm_password` a `POST /reset/update_password`, usando o `authToken` privado como Bearer token
 - **WHEN** o Xano aceitar a requisicao autenticada com `200` ou `201`
 - **THEN** o frontend confirma a alteracao, limpa os campos e invalida o token temporario local
 

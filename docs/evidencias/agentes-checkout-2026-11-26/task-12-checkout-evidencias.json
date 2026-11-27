@@ -1,0 +1,183 @@
+{
+  "task_id": "task12",
+  "task": "Evidências completas de sucesso e falha do checkout publicado da change droga-nonimo-inventory-sales",
+  "recorded_on": "2026-11-26",
+  "timezone": "America/Sao_Paulo",
+  "status": "documentation_updated_remote_evidence_pending",
+  "complete": false,
+  "homologated": false,
+  "scope": "Revisão offline de instruções e evidências locais. Além deste JSON solicitado, somente os quatro documentos autorizados foram editados. Nenhuma alteração de código, checklist compartilhado ou evidência de outra tarefa.",
+  "execution": {
+    "remote_requests_executed": 0,
+    "remote_writes_executed": 0,
+    "browser_used": false,
+    "build_executed": false,
+    "application_tests_executed": false,
+    "credentials_read_or_persisted": false,
+    "shared_checklist_changed": false,
+    "current_remote_state_independently_verified": false
+  },
+  "sources": [
+    "../../../AGENTS.md",
+    "../../../openspec/changes/archive/2026-11-27-droga-nonimo-inventory-sales/tasks.md",
+    "../../../openspec/changes/archive/2026-11-27-droga-nonimo-inventory-sales/front-end.md",
+    "../../../openspec/changes/archive/2026-11-27-droga-nonimo-inventory-sales/proposal.md",
+    "../../../openspec/changes/archive/2026-11-27-asaas-checkout-homologacao/tasks.md",
+    "../../integracao-asaas.md",
+    "../../operacao-pagamentos.md",
+    "../../homologacao-asaas-2026-11-15.md",
+    "../../homologacao-asaas-2026-11-16.md",
+    "../../../tests/test_sales_state.py",
+    "./README.md",
+    "./task-01-pix.json",
+    "./task-02-credito.json",
+    "./task-04-expiracao.json",
+    "./task-05-recuperacao.json",
+    "./task-06-estorno-parcial.json",
+    "./task-13-imagens.json",
+    "./task-14-e2e.json"
+  ],
+  "reported_current_dependencies": {
+    "provenance": "Atualização explícita do usuário nesta tarefa e registros locais citados; não são observações remotas deste responsável.",
+    "asaas_login_done": true,
+    "pix_key_count_observed_by_coordinator": 0,
+    "pix_device_authorized_to_manage_keys": false,
+    "pix_scope_limit": "Gerenciamento de chaves no dispositivo bloqueado; não inferir indisponibilidade de todas as APIs ou de todos os recebimentos.",
+    "remote_probes": [
+      {"source": "./task-06-estorno-parcial.json", "approval": "rejected_by_user", "executed": false, "retried_by_task12": false},
+      {"source": "./task-13-imagens.json", "approval": "rejected_by_user", "executed": false, "retried_by_task12": false}
+    ],
+    "temporary_token_function": "Removida conforme usuário e registro conjunto; não recriada nem usada nesta tarefa.",
+    "historical_tunnel": "URL de 14/11 preservada apenas como histórico; disponibilidade atual não verificada.",
+    "recovery_findings": "task-05-recuperacao.json relata lacunas locais na descoberta incompleta e na confirmação durante retomada; esta revisão não corrige código nem afirma revalidação desses achados."
+  },
+  "historical_results": [
+    {
+      "case": "Venda por crédito via API Sandbox",
+      "source": "../../homologacao-asaas-2026-11-15.md",
+      "identifiers": {"order": 40, "sale": 3, "item": 3, "product": 20, "paid_event_row": 23},
+      "result": "860 centavos, venda e item persistidos, reserva consumida; evento pago reenviado simultaneamente sem nova venda/item/baixa.",
+      "limit": "Intenção débito, método efetivo CREDIT_CARD. Não comprova DEBIT_CARD, checkout hospedado completo nem atualização visual de catálogo/histórico."
+    },
+    {
+      "case": "Verificação posterior de pagamento por fatura",
+      "source": "../../homologacao-asaas-2026-11-16.md#verificação-posterior-em-18112026",
+      "identifiers": {"order": 41, "sale": 4},
+      "result": "Consulta em 18/11 encontrou CONFIRMED/CREDIT_CARD, 1633 centavos e pedido paid com venda vinculada.",
+      "limit": "Não verifica isoladamente itens, estoque ou apresentação da confirmação no site. Não alterar esse pedido encontrado na conta."
+    },
+    {
+      "case": "Falhas conhecidas",
+      "source": "../../homologacao-asaas-2026-11-15.md",
+      "identifiers": {"pix_order": 37, "provider_log": 103471118},
+      "result": "Emissão PIX recusada por ausência de chave, failed, sem venda e reserva liberada. Em 16/11, pedido 43 PIX também failed e reserva liberada.",
+      "additional_source": "../../homologacao-asaas-2026-11-16.md",
+      "limit": "Não contém prova visual completa antes/depois de carrinho, catálogo e histórico. Recusa de telefone no checkout 42 ocorreu antes do pagamento e não é recusa financeira do cartão."
+    },
+    {
+      "case": "Expiração automática",
+      "source": "../../homologacao-asaas-2026-11-16.md#expiração-automática",
+      "identifiers": {"order": 42, "event_row": 31, "product": 21},
+      "result": "expired, venda nula, saldo de 4 para 5 preservando reserva de outro pedido.",
+      "limit": "Reenvios receberam 429. Não comprovam execução ou deduplicação da expiração repetida. Saldo histórico não é baseline atual."
+    },
+    {
+      "case": "Última unidade entre dois operadores",
+      "source": "../../homologacao-asaas-2026-11-16.md#concorrência-entre-operadores-distintos",
+      "identifiers": {"order": 44, "product": 22, "operators": [50, 51]},
+      "result": "Uma tentativa pendente e uma HTTP 400, estoque 1 para 0; cancelamento confirmado restituiu 1, sem venda.",
+      "limit": "Histórico anterior às restrições de funcionários de 26/11; não homologa toda a matriz de autorização atual."
+    },
+    {
+      "case": "Transporte visual e nova sessão",
+      "source": "../../homologacao-asaas-2026-11-16.md#interrupção-de-conexão-visual",
+      "identifiers": {"order": 45},
+      "result": "Offline na aba com fechamento instrumentado do WebSocket produziu erro visível; retorno da rede manteve carrinho, total, chave/pedido/link e reserva única. Nova aba autenticada recuperou o pedido.",
+      "limit": "Não prova perda da resposta de criação, queda do Xano ou encerramento completo de navegador/servidor. Pedido depois cancelado, sem reutilização."
+    },
+    {
+      "case": "Perda da resposta após criação e rollback",
+      "source": "../../homologacao-asaas-2026-11-15.md",
+      "identifiers": {"network_order": 29, "rollback_product": 19},
+      "result": "Pedido recuperado por mesma chave sem segunda reserva. Sonda de transação reverteu quatro gravações deliberadamente.",
+      "limit": "Recuperação pela API não é prova visual completa. Rollback foi sonda em rascunho, não falha forçada no checkout publicado."
+    },
+    {
+      "case": "Estornos implementados, homologação incompleta",
+      "source": "../../homologacao-asaas-2026-11-15.md",
+      "additional_source": "../../homologacao-asaas-2026-11-16.md",
+      "identifiers": {"order": 40, "operation_key": "1328b43b-2667-48e7-b7e1-49fce507d181"},
+      "result": "200 centavos aceitos como PENDING em 16/11; mesma chave simultânea sem duplicação, alteração de valor e nova chave durante pendência recusadas. Conciliação e tratamento de disputa publicados.",
+      "limit": "Sem prova de DONE, estorno total/acumulado ou disputa real. PENDING histórico não afirma estado de hoje; não solicitar outro estorno para resolver incerteza."
+    }
+  ],
+  "local_fixture_evidence": {
+    "source": "../../../tests/test_sales_state.py",
+    "previous_execution_report": "./task-14-e2e.json",
+    "executed_by_task12": false,
+    "inspection": "Leitura dos três testes: preço inválido bloqueia HTTP; fluxo local produto/cliente/carrinho/pending/paid; checkout 409 preserva carrinho.",
+    "paid_flow": "Resposta paid é montada no teste com venda_id=4; get_checkouts é AsyncMock e load_sales é mock. Asserção verifica carrinho vazio e uma chamada de recarga.",
+    "failure_flow": "HTTP 409 é resposta simulada; asserções verificam carrinho igual, erro presente e checkout desbloqueado.",
+    "limit": "Fixtures em memória. Não observa UI renderizada, catálogo/histórico efetivamente recarregados, venda/item/estoque remotos ou webhook/provedor real. Testes locais não encerram task12."
+  },
+  "acceptance_criteria": [
+    {
+      "id": "T12-01",
+      "criterion": "Identificar frontend publicado, URL e versão, ambiente Sandbox, horário/fuso, operador aprovado e fixture isolada; registrar estoque, carrinho, cotação e vendas/itens antes da execução.",
+      "result": "pending_remote_baseline",
+      "evidence_required": "Capturas sanitizadas e leituras autenticadas correlacionadas, sem presumir saldo/validade de pedidos históricos."
+    },
+    {
+      "id": "T12-02",
+      "criterion": "Emitir uma única tentativa pela interface e correlacionar chave, pedido, checkout/cobrança, referência, método pretendido e cotação; observar reserva e saldo S-q.",
+      "result": "historical_partial_new_visual_evidence_pending",
+      "evidence_required": "Resposta/consulta reais e captura do pending com carrinho preservado; nenhuma segunda emissão para resultado incerto."
+    },
+    {
+      "id": "T12-03",
+      "criterion": "Concluir o pagamento no checkout hospedado, comprovar método efetivo e evento autêntico processado associado ao pedido e valor; obter paid com uma única venda e itens correspondentes.",
+      "result": "pending_hosted_payment",
+      "evidence_required": "Identificadores e estados do provedor/webhook/pedido/venda/itens em centavos. PIX, crédito hospedado e DEBIT_CARD têm pendências próprias; crédito via API ou fatura não as encerra."
+    },
+    {
+      "id": "T12-04",
+      "criterion": "Na mesma tentativa bem-sucedida, provar que a UI limpa carrinho somente após paid com venda válida e atualiza catálogo e histórico; estoque continua S-q e reserva é consumida sem nova baixa.",
+      "result": "pending_remote_visual_success",
+      "evidence_required": "Capturas antes/depois e comparação de saldo, reserva, IDs e contagens. Callback, mock de recarga e retorno do navegador não bastam."
+    },
+    {
+      "id": "T12-05",
+      "criterion": "Provar falha explícita real com mensagem/status, carrinho preservado e catálogo/histórico coerentes; nenhuma venda/item da tentativa e estoque/reserva corretos para o estágio.",
+      "result": "historical_failure_partial_full_visual_evidence_pending",
+      "evidence_required": "Antes/depois da UI e consultas reais. Recusa antes de reservar não altera saldo; falha definitiva na criação libera uma vez; recusa no formulário/cartão não implica automaticamente cancelamento do pedido."
+    },
+    {
+      "id": "T12-06",
+      "criterion": "Distinguir erro de transporte de rejeição definitiva: preservar carrinho/chave, consultar mesmo pedido/link, manter reserva incerta e demonstrar ausência de cobrança/reserva/venda/item duplicados.",
+      "result": "historical_api_and_websocket_scopes_proven_full_scenario_pending",
+      "evidence_required": "Erro e retomada visuais com leituras por chave/ID, catálogo/histórico e contagens comparados. Pedidos 29/45 cobrem escopos distintos; não equivalem a reinício completo."
+    },
+    {
+      "id": "T12-07",
+      "criterion": "Repetir apenas consulta após sucesso/falha e comprovar estabilidade dos IDs, contagens e saldo; registrar limpeza da fixture própria e resultados sanitizados auditáveis.",
+      "result": "pending_current_execution",
+      "evidence_required": "Fonte, horário, IDs, captura e resultado de cada etapa; execução parcial ou limpeza incerta mantém tarefa aberta."
+    }
+  ],
+  "next_execution": [
+    "Obter janela remota autorizada com acesso autenticado existente e coordenação de browser/Xano; não repetir sondas recusadas ou recriar função temporária de token.",
+    "Confirmar operador ativo/aprovado e disponibilidade atual de URL/método. Para PIX, resolver autorização do dispositivo pelo fluxo do usuário e verificar chave ativa antes de nova emissão; usar contato próprio ou autorizado nos métodos hospedados.",
+    "Seguir T12-01 a T12-07 e o roteiro de operacao-pagamentos.md. Definir fixtures distintas e controladas para sucesso e falha; preservar pedidos históricos e carrinhos de outras tentativas.",
+    "Usar operações limitadas por timeout, registrar estágio e respeitar cota compartilhada. Após timeout ou escrita interrompida, inspecionar estado antes de qualquer nova ação; não presumir falta de memória sem medir.",
+    "Guardar somente IDs, estados, centavos, horários e capturas sanitizadas. Não armazenar tokens, API keys, headers de autenticação, dados de cartão ou documentos completos.",
+    "Se faltar prova visual ou financeira de qualquer critério, registrar parcial/bloqueado com motivo e manter complete=false e homologated=false."
+  ],
+  "documentation_changes": [
+    "../../operacao-pagamentos.md",
+    "../../integracao-asaas.md",
+    "../../../openspec/changes/archive/2026-11-27-droga-nonimo-inventory-sales/front-end.md",
+    "../../../openspec/changes/archive/2026-11-27-droga-nonimo-inventory-sales/proposal.md"
+  ],
+  "historical_preservation": "Contrato antigo /venda/finalizar, pagamento demonstrativo e ausência de gateway identificados explicitamente como históricos. Relatórios datados originais preservados. Matriz atual distingue prova histórica de pendência e implementação de homologação.",
+  "conclusion": "Documentação corrigida para orientar a próxima execução. Sucesso/falha completos do checkout publicado permanecem sem evidência remota e visual suficiente; task12 aberta, sem liberação de Produção."
+}

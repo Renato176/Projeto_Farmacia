@@ -1,0 +1,64 @@
+{
+  "passed": true,
+  "fixtureOnly": true,
+  "results": [
+    {
+      "width": 390,
+      "stage": "normal",
+      "geometry": {
+        "width": 390,
+        "scrollWidth": 390
+      }
+    },
+    {
+      "width": 390,
+      "stage": "flows",
+      "shortcuts": [
+        "/vendas",
+        "/estoque",
+        "/categorias"
+      ],
+      "refreshLoadingDisabled": true,
+      "errorPreservesSummary": true,
+      "partialWarning": true,
+      "emptyState": true,
+      "recovery": true,
+      "jsErrors": [],
+      "geometry": {
+        "width": 390,
+        "scrollWidth": 390
+      }
+    },
+    {
+      "width": 1440,
+      "stage": "normal",
+      "geometry": {
+        "width": 1440,
+        "scrollWidth": 1440
+      }
+    },
+    {
+      "width": 1440,
+      "stage": "flows",
+      "shortcuts": [
+        "/vendas",
+        "/estoque",
+        "/categorias"
+      ],
+      "refreshLoadingDisabled": true,
+      "errorPreservesSummary": true,
+      "partialWarning": true,
+      "emptyState": true,
+      "recovery": true,
+      "jsErrors": [],
+      "geometry": {
+        "width": 1440,
+        "scrollWidth": 1440
+      }
+    }
+  ],
+  "limitations": [
+    "Dados fictícios; não compara valores com Xano.",
+    "Viewports emulados no Microsoft Edge; aparelho físico não testado."
+  ]
+}

@@ -2,13 +2,40 @@
 
 **Data inicial:** 19/10/2026
 
-**Atualizacao:** 08/11/2026
+**Atualizacao:** 13/11/2026 (integração Asaas; seções anteriores preservam o histórico)
 **Workspace:** Renato's Workspace, workspace `169234-0`  
 **Branch e fonte de dados exibidos:** `v1` / `live`
 
 ## Objetivo
 
 Preparar no Xano a estrutura inicial do banco para o sistema de farmacia DROGA-NONIMO, com dados ficticios para visualizar e testar o catalogo de produtos.
+
+## Atualização de 13/11/2026 — checkout Asaas Sandbox
+
+Foram criadas as tabelas `pagamento_checkout` (`914947`), `pagamento_evento`
+(`914948`) e `pagamento_lock` (`914949`) no workspace conectado, branch `v1`,
+fonte `live`. Os endpoints `POST /venda/checkout` (`4125214`),
+`GET /venda/checkout` (`4125217`) e `POST /webhooks/asaas` (`4125218`) estão
+publicados no grupo Farmacia. Os dois primeiros exigem usuário; o webhook
+exige segredo próprio no header Asaas.
+
+O novo fluxo substitui, na interface, a chamada ao endpoint legado vazio
+`POST /venda/finalizar`. Implementa cotação server-side em centavos, desconto
+atual de 14%, reserva de estoque, chave idempotente, consulta autenticada e
+processamento de eventos. A criação usa exclusivamente Sandbox e é bloqueada
+antes de gravar dados enquanto faltam configurações do Asaas.
+
+No Xano, foram testadas a recusa de webhook sem segredo, a recusa de criação
+autenticada sem configuração e a consulta autenticada com resultado vazio.
+Nenhuma cobrança, venda ou item de venda foi criado, e nenhum estoque foi
+alterado nesses testes. Não houve homologação de pagamento real de teste,
+rollback ou concorrência. Os drafts preexistentes de cliente e PUT de produto
+continuam pendentes.
+
+Configuração, contrato, limites e pendências estão em
+[integracao-asaas.md](./integracao-asaas.md). As seções abaixo descrevem o
+histórico anterior; a afirmação de que o seletor é apenas demonstrativo foi
+substituída pela integração Sandbox, ainda sem credenciais e homologação.
 
 ## Tabelas criadas
 

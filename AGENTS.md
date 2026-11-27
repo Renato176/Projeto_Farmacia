@@ -54,3 +54,12 @@ Then proceed with the user's request.
 
 When you need to compile, run, reload, or debug a Reflex application, follow the **reflex-process-management** skill for the correct sequence and error investigation steps.
 <!-- reflex managed end -->
+
+## Windows execution and monitoring
+
+Avoid interactive PTY publication confirmed through write_stdin: this flow has
+repeatedly stalled on this machine. Use bounded operations with explicit timeouts,
+short output, and stage/process/memory monitoring. Do not assume memory exhaustion
+without measuring it. After an interrupted or timed-out remote write, inspect the
+remote state and process before retrying. Never use --force to bypass an
+unauthorized confirmation.

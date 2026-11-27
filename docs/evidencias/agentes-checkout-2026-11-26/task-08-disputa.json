@@ -1,0 +1,52 @@
+{
+  "task": "Homologar disputa e fluxo de contestacao autorizado pelo Asaas",
+  "date": "2026-11-26",
+  "status": "external_dependency",
+  "homologated": false,
+  "scope": "Revisao documental oficial e testes locais; nenhuma consulta ou mutacao remota autenticada, contato externo, envio de documentos, cobranca ou estorno.",
+  "requirements_reviewed": [
+    "openspec/changes/archive/2026-11-27-asaas-checkout-homologacao/design.md",
+    "openspec/changes/archive/2026-11-27-asaas-checkout-homologacao/tasks.md",
+    "openspec/changes/archive/2026-11-27-asaas-checkout-homologacao/specs/payments/spec.md",
+    "docs/homologacao-asaas-2026-11-16.md"
+  ],
+  "official_sources": [
+    {
+      "url": "https://docs.asaas.com/docs/o-que-pode-ser-testado",
+      "finding": "Chargeback Sandbox exige envio do ID da cobranca ao provedor para solicitar teste."
+    },
+    {
+      "url": "https://docs.asaas.com/reference/criar-disputa-de-chargeback",
+      "finding": "POST /v3/chargebacks/{id}/dispute usa ID do chargeback existente elegivel e arquivos (maximo 11); criar disputa nao garante reversao."
+    },
+    {
+      "url": "https://docs.asaas.com/docs/chargeback",
+      "finding": "Acompanhar chargeback.status e chargeback.reason; estados REQUESTED, IN_DISPUTE, DISPUTE_LOST, REVERSED, DONE."
+    }
+  ],
+  "local_verification": {
+    "command": "node --test tests/test_reconciliation.cjs tests/test_refunds.cjs tests/test_debit.cjs",
+    "passed": 30,
+    "failed": 0,
+    "covered": [
+      "Eventos financeiros autenticados separados de confirmacao de venda e de estoque fisico; payload sem cartao ou texto privado",
+      "Chargeback aninhado prevalece sobre pagamento CONFIRMED e exige revisao manual inclusive REVERSED ou estado futuro",
+      "Disputa nao equivale a estorno concluido",
+      "Solicitacao de estorno bloqueada quando ha chargeback",
+      "Conciliacao somente leitura exige associacao exata, valor e permissao administrativa"
+    ],
+    "limitation": "Fixtures locais nao comprovam recebimento de disputa real, replay no Xano, envio aceito de contestacao ou resultado do provedor."
+  },
+  "blocking_dependency": "Obter autorizacao explicita para contato com suporte e envio da cobranca Sandbox; obter liberacao efetiva do teste e documentacao ficticia aprovada pelo usuario. A sessao nao autoriza mensagens externas nem envio de documentos.",
+  "next_steps": [
+    "Selecionar cobranca Sandbox de cartao paga com venda ja confirmada; consultar e preservar estado/IDs/estoque antes de qualquer acao.",
+    "Com autorizacao do usuario, solicitar ao Asaas liberacao do teste para o ID dessa cobranca e aguardar confirmacao, sem criar nova cobranca.",
+    "Consultar chargeback elegivel e prazo; validar arquivos permitidos pela referencia vigente e aprovar conteudo ficticio com usuario.",
+    "Enviar uma unica contestacao autorizada usando ID do chargeback; em timeout consultar estado antes de repetir.",
+    "Registrar eventos reais REQUESTED/DISPUTE/AWAITING_REVERSAL quando aplicaveis, IDs unicos, autenticacao, processamento e replay sem duplicar venda/reserva.",
+    "Consultar estado atual e conciliar; REVERSED isolado nao comprova recebimento. Preservar venda e estoque, sem reposicao automatica.",
+    "Anexar evidencia sanitizada de resposta e eventos reais e somente entao decidir conclusao da tarefa; Produção permanece bloqueada pela matriz completa."
+  ],
+  "code_changes": [],
+  "shared_checklist_changed": false
+}

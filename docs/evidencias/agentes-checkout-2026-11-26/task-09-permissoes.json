@@ -1,0 +1,106 @@
+{
+  "task": "Restringir provisionamento de operadores Xano e homologar recusa de conta não aprovada",
+  "date": "2026-11-26",
+  "status": "partial_local_acceptance_passed_remote_matrix_incomplete",
+  "completed": false,
+  "scope": {
+    "remote_requests_executed_this_task": 0,
+    "emails_or_messages_sent": 0,
+    "real_accounts_modified": 0,
+    "administrator_50_modified": false,
+    "shared_source_modified": false,
+    "build_or_browser_started": false
+  },
+  "requirements_reviewed": [
+    "openspec/changes/archive/2026-11-27-employee-management/specs/employee-management/spec.md",
+    "openspec/changes/archive/2026-11-27-employee-management/tasks.md",
+    "openspec/specs/authentication/spec.md"
+  ],
+  "existing_remote_evidence": {
+    "source": "docs/evidencias/medicamentos-acesso-2026-11-26.json",
+    "performed_by_this_task": false,
+    "confirmed": [
+      {"actor": "anonymous", "method": "GET", "route": "/produto", "status": 401},
+      {"actor": "active_administrator", "method": "GET", "route": "/me", "status": 200},
+      {"actor": "unapproved_account", "method": "GET", "route": "/produto", "status": 403},
+      {"actor": "unapproved_account", "method": "GET", "route": "/admin/funcionarios", "status": 403},
+      {"actor": "active_administrator", "method": "POST", "route": "/venda", "status": 410},
+      {"actor": "active_administrator", "method": "POST", "route": "/item_venda", "status": 410},
+      {"actor": "active_administrator", "method": "POST", "route": "/venda/finalizar", "status": 410}
+    ]
+  },
+  "side_effect_inspection": [
+    {
+      "route": "POST /auth/signup",
+      "source": "xano/staff-deployment/api/authentication/auth/signup_POST.xs",
+      "findings": "Creates a pending operator without an authentication token; only calls Quick Start/log_event, whose inspected snapshot writes event_log and does not send email.",
+      "email_send_found": false,
+      "remote_execution": "not_requested_without_root_lease"
+    },
+    {
+      "route": "GET /reset/request-reset-link",
+      "source": ".staff-preview/xano-current/api/authentication/reset/request_reset_link_GET.xs",
+      "findings": "Calls Quick Start/generate_magic_link and util.send_email when a matching account exists; neutral response does not prove email was suppressed. Snapshot points to localhost:3000/redefinir-senha.",
+      "email_send_found": true,
+      "remote_execution": "not_executed_email_side_effect",
+      "snapshot_limitation": "Ignored local snapshot was inspected only; endpoint was not re-fetched remotely and snapshot is not retained as a deliverable. Tracked corroboration: docs/relatorio_xano_droga_nonimo.md and openspec/specs/authentication/spec.md."
+    }
+  ],
+  "new_local_tests": {
+    "file": "tests/test_permission_acceptance.cjs",
+    "command": "node --test tests/test_permission_acceptance.cjs",
+    "passed": 5,
+    "failed": 0,
+    "uses_network": false,
+    "coverage": [
+      "Actual authorization lambda from generated XanoScript: active operator allowed operationally but rejected administratively",
+      "Current database actor is used; pending/inactive/missing actor rejected despite stale privileged token-like input",
+      "Actual signup raw-input lambda rejects injected perfil/status_funcionario/role/id/versao",
+      "Password reset update writes only authenticated user's password and cannot approve an account",
+      "Magic-link exchange checks token, expiry and prior use, consumes reset token without changing functional approval"
+    ],
+    "limitation": "Lambda execution and structural assertions are offline acceptance checks; they do not prove deployed HTTP behavior, database atomicity, email delivery, or end-to-end reset."
+  },
+  "remaining_remote_matrix": [
+    {
+      "scenario": "Public signup and privilege injection",
+      "fixture": "checkout-permissions-<unique-run>@example.invalid",
+      "steps": [
+        "Fresh unique signup: assert pending status, no authToken, exactly one normalized email record",
+        "Separate fresh signup with injected administrador/ativo fields: assert rejection and no account mutation",
+        "Login pending fixture, then GET /produto and /admin/funcionarios: assert 403"
+      ],
+      "safety": "Requires root remote lease; never reuse or promote real unapproved accounts. Password generated in memory only. No reset-request endpoint."
+    },
+    {
+      "scenario": "Approved disposable operator and old token revocation",
+      "fixture": "Same dedicated test account only",
+      "steps": [
+        "Administrator explicitly approves disposable fixture as active operator, with current version",
+        "Login fixture and retain token only in memory; GET /produto => 200; GET /admin/funcionarios => 403",
+        "Inactivate fixture with current version, without changing administrator ID 50",
+        "Reuse token issued before inactivation: GET /produto and /admin/funcionarios => 403",
+        "Record sanitized status/versions and leave disposable fixture inactive; retain audit trail"
+      ],
+      "safety": "No real accounts, admin demotion, checkout, stock or financial mutation. Root lease required."
+    },
+    {
+      "scenario": "Password recovery without automatic functional approval",
+      "fixture": "Dedicated pending or inactive synthetic account",
+      "steps": [
+        "Use isolated environment with mail delivery suppressed or a documented no-send reset-token fixture mechanism",
+        "Exchange controlled reset token and update password",
+        "Assert perfil/status_funcionario unchanged, then operational requests still 403",
+        "Assert expired or used magic token cannot be reused"
+      ],
+      "safety": "Do not invoke production reset-request endpoint: sends email; .invalid alone is insufficient to suppress provider invocation when the account exists.",
+      "blocker": "No approved no-send remote reset-token fixture mechanism currently established."
+    }
+  ],
+  "outside_this_task_remaining": [
+    "Remote duplicate/admin-provisioning idempotency matrix",
+    "Last-active-administrator transaction concurrency under isolated safe fixture; do not exercise against sole real administrator",
+    "Post-reset revocation of all previous authentication tokens is not established by these checks"
+  ],
+  "next_action": "Root may grant a narrowly scoped remote lease for disposable signup/operator/inactivation checks; keep reset email flow pending until no-send environment exists. No checklist completion claimed."
+}
